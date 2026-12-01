@@ -271,3 +271,41 @@ alignment, cleaning, chronological splitting, train-only scaling, adapters, the 
 its terminal output, the non-finite-loss guard, baselines, metrics, rankings and the offline report
 CLI. Real backbone forward/backward/reload and any model fitting need the model environment
 (`pip install -r requirements.txt`).
+
+## Topic 2 calendar-week forecasting upgrade
+
+Run from this directory with the project Python dependencies installed. On Apple Silicon the default uses two CPU threads. The default experiment downloads IBM Granite's small 52-week checkpoint on first use. A local copy can be passed with `--granite-checkpoint PATH`.
+
+```bash
+python train_calendar.py
+python train_calendar.py --release-delay-weeks 1
+python train_calendar.py --target bmi
+```
+
+The primary target is `bmi_raw`. Its existing 30-brand portfolio includes both Jellycat and Stanley, the two brands named in the course Q&A. The separate `bmi` portfolio covers a different set of 30 brands. The command checks the encoder features and outcomes against the saved split arrays before fitting. It uses the checked-in train/validation/test dates. All predictions have a one-week horizon and use a fixed training fit. Later forecast origins may use observations that have since become available.
+
+The history Ridge uses each brand's preceding 13 weekly outcomes and longer lags at 26, 51, 52 and 53 weeks. Missing calendar weeks have an explicit indicator. The external inputs include search changes, posting activity, availability and mean-pooled features from BGE and CLIP. The comparison includes persistence, history alone, external signals alone, history with search, history with search and social inputs, an eight-week pooled GRU, the pretrained Granite forecast, and a multimodal Ridge combining the Granite forecasts with the other inputs. Granite receives 52 actual calendar weeks of BMI and search separately, with an observation mask and the weekly frequency token. Its weights are frozen. The supervised readout learns from training outcomes only.
+
+The default assumes a weekly BMI becomes available at Sunday close. The delay experiment moves every BMI lag back one additional week and excludes training and selection outcomes unavailable at the first validation and test forecast origins respectively. Publication dates, historical revisions and the upstream construction of the BMI and search series still need confirmation from the data producer. The recent observation is backfilled with the training mean for persistence if the required week is missing.
+
+### Findings on the primary portfolio
+
+Each test week ranks 30 brands. The 31 test weeks contain 930 forecasts. Model selection uses mean weekly Spearman correlation on the preceding 16 validation weeks. Precision at eight measures how many of the eight forecast leaders actually finish in the top eight.
+
+| Model | Validation weekly Spearman | Test weekly Spearman | Test MAE | Test precision at eight |
+|---|---:|---:|---:|---:|
+| Original Granite row model | 0.258 | 0.120 | 7.026 | 28.6% |
+| Original Chronos-2 row model | −0.031 | −0.057 | 6.779 | 21.0% |
+| Original MOMENT row model | 0.024 | 0.011 | 6.778 | 25.4% |
+| History Ridge, selected on validation | 0.367 | 0.251 | 6.576 | 38.3% |
+| History and search Ridge | 0.357 | 0.270 | 6.624 | 37.5% |
+| History, search and social Ridge | 0.334 | 0.256 | 6.724 | 34.3% |
+| Multimodal GRU | 0.244 | 0.134 | 7.535 | 35.5% |
+| Frozen Granite on calendar BMI alone | 0.184 | 0.048 | 6.988 | 29.0% |
+| Multimodal Ridge with frozen Granite predictions | 0.332 | 0.249 | 6.722 | 35.1% |
+
+History accounted for most of the improvement. The training-mean baseline scored 6.778 test MAE. Adding Granite outputs to the otherwise identical multimodal Ridge changed test MAE from 6.724 to 6.722 and weekly Spearman from 0.256 to 0.249. Evidence for an additional contribution from Granite or social features is weak. Across the 31 previously examined test weeks, the paired mean rank-correlation gain for history Ridge relative to original Granite was 0.131 (descriptive 95% interval 0.056 to 0.203, circular bootstrap sampling four consecutive weeks per block, 10,000 resamples, seed 42).
+
+The selected primary forecast's weekly rank correlation with *next-week search growth* averaged 0.119 in validation and 0.059 in test. This check orders brands by change in search interest divided by each brand's training-period standard deviation of weekly changes. It measures agreement with a search proxy. Sales outcomes and independently verified demand rankings are unavailable. On the secondary BMI portfolio, validation selected persistence; its test weekly Spearman fell to 0.114 against the original Granite's 0.169.
+
+Results appear in `outputs/calendar/<target>/delay_<weeks>/`. The metrics table covers all candidates. The predictions file contains the selected model's rolling forecasts and the latest complete portfolio forecast. The watchlist includes rank, forecast revision versus the previous forecast, and forecast change versus the latest available observed BMI. The available inputs end with the week starting 9 November 2026 for the primary forecast, which targets the week starting 16 November. The search verification file gives per-week agreement and coverage. The run manifest records selection and timing. Use `--skip-granite` for the offline comparison without the checkpoint, saved to a directory ending in `_light`.

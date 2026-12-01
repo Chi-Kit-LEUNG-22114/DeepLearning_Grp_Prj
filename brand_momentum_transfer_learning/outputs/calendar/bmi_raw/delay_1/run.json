@@ -1,0 +1,12 @@
+{
+  "target": "bmi_raw",
+  "selected": "history_search_ridge",
+  "device": "cpu",
+  "selection": "maximum validation mean weekly Spearman; MAE breaks ties",
+  "release_delay_weeks": 1,
+  "training_rows": 3210,
+  "selection_weeks": 15,
+  "granite_revision": "52-16-ft-r2.1",
+  "seed": 42,
+  "forecast_rows": 30
+}
