@@ -6,11 +6,14 @@ from brand_encoder.common import load_yaml,ensure_dir,write_json,numeric
 from brand_encoder.ingestion import ingest_all,ingest_embedding_json
 
 def main():
- p=argparse.ArgumentParser();p.add_argument("--pipeline",default="config/pipeline.yaml");p.add_argument("--sources",default="config/sources.yaml");a=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument("--pipeline",default="config/pipeline.yaml");p.add_argument("--sources",default="config/sources.yaml")
+ p.add_argument("--input-json",help="Override project.input_json (e.g. the densified aggregate).");a=p.parse_args()
  cfg=load_yaml(a.pipeline); base=Path(a.pipeline).resolve().parent
- input_json=cfg["project"].get("input_json")
+ input_json=a.input_json or cfg["project"].get("input_json")
  if input_json:
-  source=Path(input_json); source=source if source.is_absolute() else (base/source).resolve()
+  source=Path(input_json)
+  # A --input-json path is relative to the shell; a YAML path is relative to the config file.
+  source=source if source.is_absolute() else ((Path.cwd() if a.input_json else base)/source).resolve()
   image_root=Path(cfg["project"].get("raw_root","raw"))
   image_root=image_root if image_root.is_absolute() else (base/image_root).resolve()
   tables=ingest_embedding_json(source,image_root)

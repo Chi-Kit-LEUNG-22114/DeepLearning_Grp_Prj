@@ -9,3 +9,9 @@ granite-tsfm>=0.2.0
 chronos-forecasting>=2.2.0
 safetensors>=0.4
 tqdm>=4.66
+
+# MOMENT-1-large (third model). Install it WITHOUT dependencies after the lines above:
+#     pip install --no-deps momentfm
+# momentfm 0.1.4 pins numpy==1.25.2 / transformers==4.33.3 / huggingface-hub==0.24.0, which
+# conflict with this environment. It only needs torch, transformers and huggingface_hub, and
+# was verified working with the versions above (numpy 2.5, transformers 4.57).

@@ -1,0 +1,31 @@
+brand_id,input_week_start,split_date,target_period,bmi_predicted,target,model,predicted_rank,portfolio_size,horizon_days,previous_input_week_start,previous_bmi_predicted,predicted_score_change,previous_rank,rank_improvement,rank_change_comparable,momentum_status,watchlist_action
+jo_malone_london,2026-11-02,2026-11-02,2026-11-09,99.87341563489402,bmi_raw,chronos2,1.0,30,7,2026-10-26,99.87341527398596,3.609080607702708e-07,3.5,2.5,True,Gaining traction,Review for feature or promotion
+atelier_cologne,2026-11-02,2026-11-02,2026-11-09,99.87341527398596,bmi_raw,chronos2,2.0,30,7,2026-10-26,99.87341527398596,0.0,3.5,1.5,True,Stable,Monitor
+lego,2026-11-02,2026-11-02,2026-11-09,99.8734152439103,bmi_raw,chronos2,3.0,30,7,2026-10-26,99.87341515368328,9.022701874528138e-08,16.5,13.5,True,Gaining traction,Review for feature or promotion
+master_dynamic,2026-11-02,2026-11-02,2026-11-09,99.87341521383463,bmi_raw,chronos2,4.5,30,7,2026-10-26,99.87341521383463,0.0,5.0,0.5,True,Stable,Monitor
+teenage_engineering,2026-11-02,2026-11-02,2026-11-09,99.87341521383463,bmi_raw,chronos2,4.5,30,7,2026-10-26,99.8734151236076,9.02270329561361e-08,21.5,17.0,True,Gaining traction,Review for feature or promotion
+dom_perignon,2026-11-02,2026-11-02,2026-11-09,99.87341518375896,bmi_raw,chronos2,8.5,30,7,2026-10-26,99.87341518375896,0.0,9.0,0.5,True,Stable,Monitor
+flos,2026-11-02,2026-11-02,2026-11-09,99.87341518375896,bmi_raw,chronos2,8.5,30,7,2026-10-26,99.87341518375896,0.0,9.0,0.5,True,Stable,Monitor
+lobmeyr,2026-11-02,2026-11-02,2026-11-09,99.87341518375896,bmi_raw,chronos2,8.5,30,7,2026-10-26,99.87341518375896,0.0,9.0,0.5,True,Stable,Monitor
+marshall,2026-11-02,2026-11-02,2026-11-09,99.87341518375896,bmi_raw,chronos2,8.5,30,7,2026-10-26,99.87341518375896,0.0,9.0,0.5,True,Stable,Monitor
+moet_chandon,2026-11-02,2026-11-02,2026-11-09,99.87341518375896,bmi_raw,chronos2,8.5,30,7,2026-10-26,99.87341518375896,0.0,9.0,0.5,True,Stable,Monitor
+stanley,2026-11-02,2026-11-02,2026-11-09,99.87341518375896,bmi_raw,chronos2,8.5,30,7,2026-10-26,99.87341518375896,0.0,9.0,0.5,True,Stable,Monitor
+aesop,2026-11-02,2026-11-02,2026-11-09,99.87341515368328,bmi_raw,chronos2,14.0,30,7,2026-10-26,99.8734135295971,1.624086181095663e-06,30.0,16.0,True,Gaining traction,Review for feature or promotion
+baccarat,2026-11-02,2026-11-02,2026-11-09,99.87341515368328,bmi_raw,chronos2,14.0,30,7,2026-10-26,99.87341539428866,-2.406053738468472e-07,1.0,-13.0,True,Losing momentum,Investigate seasonality and competitive context
+christofle,2026-11-02,2026-11-02,2026-11-09,99.87341515368328,bmi_raw,chronos2,14.0,30,7,2026-10-26,99.87341515368328,0.0,16.5,2.5,True,Stable,Monitor
+fornasetti,2026-11-02,2026-11-02,2026-11-09,99.87341515368328,bmi_raw,chronos2,14.0,30,7,2026-10-26,99.87341515368328,0.0,16.5,2.5,True,Stable,Monitor
+trudon,2026-11-02,2026-11-02,2026-11-09,99.87341515368328,bmi_raw,chronos2,14.0,30,7,2026-10-26,99.87341515368328,0.0,16.5,2.5,True,Stable,Monitor
+buccellati,2026-11-02,2026-11-02,2026-11-09,99.8734151236076,bmi_raw,chronos2,19.0,30,7,2026-10-26,99.8734149431536,1.8045399485799862e-07,24.0,5.0,True,Gaining traction,Review for feature or promotion
+frette,2026-11-02,2026-11-02,2026-11-09,99.8734151236076,bmi_raw,chronos2,19.0,30,7,2026-10-26,99.8734151236076,0.0,21.5,2.5,True,Stable,Monitor
+native_union,2026-11-02,2026-11-02,2026-11-09,99.8734151236076,bmi_raw,chronos2,19.0,30,7,2026-10-26,99.87341518375896,-6.015136477799388e-08,9.0,-10.0,True,Losing momentum,Investigate seasonality and competitive context
+tom_dixon,2026-11-02,2026-11-02,2026-11-09,99.8734151236076,bmi_raw,chronos2,19.0,30,7,2026-10-26,99.87341515368328,-3.007568238899694e-08,16.5,-2.5,True,Losing momentum,Investigate seasonality and competitive context
+yves_delorme,2026-11-02,2026-11-02,2026-11-09,99.8734151236076,bmi_raw,chronos2,19.0,30,7,2026-10-26,99.87341515368328,-3.007568238899694e-08,16.5,-2.5,True,Losing momentum,Investigate seasonality and competitive context
+lagom,2026-11-02,2026-11-02,2026-11-09,99.87341509353196,bmi_raw,chronos2,22.5,30,7,2026-10-26,99.87341515368328,-6.015132214542973e-08,16.5,-6.0,True,Losing momentum,Investigate seasonality and competitive context
+sunnies_flask,2026-11-02,2026-11-02,2026-11-09,99.87341509353196,bmi_raw,chronos2,22.5,30,7,2026-10-26,99.8734150333806,6.015136477799388e-08,23.0,0.5,True,Gaining traction,Review for feature or promotion
+astier_de_villatte,2026-11-02,2026-11-02,2026-11-09,99.87341500330494,bmi_raw,chronos2,24.0,30,7,2026-10-26,99.87341515368328,-1.5037834089071112e-07,16.5,-7.5,True,Losing momentum,Investigate seasonality and competitive context
+bang_olufsen,2026-11-02,2026-11-02,2026-11-09,99.8734148529266,bmi_raw,chronos2,25.5,30,7,2026-10-26,99.87341530406164,-4.5113503688298806e-07,2.0,-23.5,True,Losing momentum,Investigate seasonality and competitive context
+tom_ford,2026-11-02,2026-11-02,2026-11-09,99.8734148529266,bmi_raw,chronos2,25.5,30,7,2026-10-26,99.87341455216988,3.007567244139864e-07,26.5,1.0,True,Gaining traction,Review for feature or promotion
+fortnum_mason,2026-11-02,2026-11-02,2026-11-09,99.87341467247256,bmi_raw,chronos2,27.0,30,7,2026-10-26,99.87341488300224,-2.1052967724699556e-07,25.0,-2.0,True,Losing momentum,Investigate seasonality and competitive context
+maison_margiela,2026-11-02,2026-11-02,2026-11-09,99.87341404088347,bmi_raw,chronos2,28.0,30,7,2026-10-26,99.87341419126184,-1.5037836931242055e-07,28.0,0.0,True,Losing momentum,Investigate seasonality and competitive context
+maison_francis_kurkdjian,2026-11-02,2026-11-02,2026-11-09,99.87341328899174,bmi_raw,chronos2,29.0,30,7,2026-10-26,99.87341455216988,-1.263178134536247e-06,26.5,-2.5,True,Losing momentum,Investigate seasonality and competitive context
+jellycat,2026-11-02,2026-11-02,2026-11-09,99.87341283785668,bmi_raw,chronos2,30.0,30,7,2026-10-26,99.8734136498998,-8.120431260749683e-07,29.0,-1.0,True,Losing momentum,Investigate seasonality and competitive context

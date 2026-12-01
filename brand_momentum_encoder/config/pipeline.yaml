@@ -40,6 +40,7 @@ splits:
   train_end: '2024-12-30'
   validation_end: '2025-06-30'
   test_end: '2025-12-29'
-forecast:
-  context_length: 52
-  horizons: [1]
+dataset:
+  # Supervised targets joined next to the inputs: one row = one brand-week, [y | x].
+  # No 52-week windows are built; the transfer project uses one row per sample.
+  y_columns: [bmi, bmi_raw]

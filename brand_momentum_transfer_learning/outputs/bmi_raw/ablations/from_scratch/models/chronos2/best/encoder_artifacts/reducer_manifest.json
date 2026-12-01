@@ -1,0 +1,150 @@
+{
+  "image_embedding__mean": {
+    "components": 5,
+    "explained_variance": 0.9999999403953552,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "image_embedding__std": {
+    "components": 0,
+    "reason": "zero_variance"
+  },
+  "image_embedding__weighted_mean": {
+    "components": 5,
+    "explained_variance": 0.9999999403953552,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "image_embedding__max": {
+    "components": 5,
+    "explained_variance": 0.9999999403953552,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "image_embedding__min": {
+    "components": 5,
+    "explained_variance": 0.9999999403953552,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "title_clip__mean": {
+    "components": 16,
+    "explained_variance": 0.42242491245269775,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "title_clip__std": {
+    "components": 16,
+    "explained_variance": 0.7473019361495972,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "title_clip__weighted_mean": {
+    "components": 16,
+    "explained_variance": 0.42188578844070435,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "title_clip__max": {
+    "components": 16,
+    "explained_variance": 0.5056625008583069,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "title_clip__min": {
+    "components": 16,
+    "explained_variance": 0.5178520083427429,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "title_bge__mean": {
+    "components": 8,
+    "explained_variance": 0.1985144019126892,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "title_bge__std": {
+    "components": 8,
+    "explained_variance": 0.6995774507522583,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "title_bge__weighted_mean": {
+    "components": 8,
+    "explained_variance": 0.19818894565105438,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "title_bge__max": {
+    "components": 8,
+    "explained_variance": 0.3489689826965332,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "title_bge__min": {
+    "components": 8,
+    "explained_variance": 0.3489362895488739,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "comment_mean__mean": {
+    "components": 6,
+    "explained_variance": 1.0,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "comment_mean__std": {
+    "components": 6,
+    "explained_variance": 0.9999998807907104,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "comment_mean__weighted_mean": {
+    "components": 6,
+    "explained_variance": 1.0,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "comment_mean__max": {
+    "components": 6,
+    "explained_variance": 1.0,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "comment_mean__min": {
+    "components": 6,
+    "explained_variance": 1.0,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "comment_weighted_mean__mean": {
+    "components": 6,
+    "explained_variance": 1.0,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "comment_weighted_mean__std": {
+    "components": 6,
+    "explained_variance": 1.0,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "comment_weighted_mean__weighted_mean": {
+    "components": 6,
+    "explained_variance": 0.9999999403953552,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "comment_weighted_mean__max": {
+    "components": 6,
+    "explained_variance": 1.0,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  },
+  "comment_weighted_mean__min": {
+    "components": 6,
+    "explained_variance": 1.0,
+    "fit_scope": "training_dates",
+    "fit_through": "2025-12-08"
+  }
+}

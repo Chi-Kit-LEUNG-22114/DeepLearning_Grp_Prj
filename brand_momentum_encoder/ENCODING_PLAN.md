@@ -6,13 +6,15 @@ This Phase 1 package converts scattered raw files containing brand-related image
 
 The output is model-neutral and can later feed IBM Granite Tiny Time Mixer, Chronos, Temporal Fusion Transformer, MOMENT, LightGBM, CatBoost, or a custom PyTorch forecaster.
 
-The supervised target may be created without manual annotation:
+The supervised targets are the next week's Brand Momentum Index values (`bmi`, `bmi_raw`),
+attached from `trend/*.csv` by `embedding_json_package/attach_bmi_labels.py`:
 
 \[
-y_{b,t}=GT_{b,t+1}
+y_{b,t}=\overline{BMI}_{b,\,t+1}
 \]
 
-where `GT` is Google Trends, `b` is a brand, and `t` is a weekly observation period.
+where `b` is a brand and `t` is a weekly observation period. (The earlier plan used
+`y=GT_{b,t+1}`, the next week's Google Trends; that label is no longer used.)
 
 ## 2. Approved design
 
@@ -34,7 +36,7 @@ A week may contain no posts, one post, or thousands of posts. Variable-length co
 6. Create one fixed-length vector per post.
 7. Pool all post vectors for each brand-week.
 8. Fit dimensionality reducers and scalers on training dates only.
-9. Create compact weekly vectors and forecasting sequences.
+9. Create compact weekly vectors and join them with the labels into one `[y, x]` table.
 10. Validate absence of temporal leakage.
 
 ## 3. Critical rule: embedding spaces are not automatically compatible
@@ -294,32 +296,18 @@ Default compact dimensions:
 
 These are starting values and must be revised after real-data volume and explained variance are known.
 
-## 13. Forecasting output
+## 13. Supervised output
 
-For a context length `L`, each sample is:
+One sample is one brand-week row; there is no history window. The encoder saves input and label
+together as `[brand_id, week_start, target_period | y | x]`:
 
-\[
-X_{b,t}=[U_{b,t-L+1},\ldots,U_{b,t}]
-\]
+- `output/dataset/brand_week_dataset.parquet`: the joint table (rows without a label keep an empty y);
+- `output/dataset/dataset_manifest.json`: exact `y_columns` / `x_columns` and label coverage;
+- `output/weekly/brand_week_features.parquet`: the same inputs without labels (for prediction).
 
-with label:
-
-\[
-y_{b,t}=GT_{b,t+1}
-\]
-
-Generic tensor shape:
-
-- `X`: `[batch, context_length, channels]`
-- `y`: `[batch, horizon]`
-
-Long-form output contains:
-
-- `brand_id`
-- `timestamp`
-- `target`
-- historical numerical covariates
-- static brand attributes
+Downstream code cleans rows jointly and only then splits the table back into `X` `[N, F]` and
+`y` `[N]`, so the two can never be misaligned. A downstream model that wants history can still
+build it from the per-week rows or from the Trends lag features already in `x`.
 
 ## 14. Temporal leakage controls
 
@@ -342,8 +330,8 @@ Long-form output contains:
 6. `06_pool_brand_weeks.py` — variable posts to one brand-week representation
 7. `07_fit_feature_reducers.py` — training-only PCA/scaling artifacts
 8. `08_build_weekly_vectors.py` — compact final weekly feature table
-9. `09_build_forecasting_sequences.py` — arrays and long-form forecasting data
-10. `10_validate_features.py` — leakage, shape, continuity, and quality checks
+9. `09_build_supervised_dataset.py` — joint `[y, x]` table and manifest (replaces the window/sequence builder)
+10. `10_validate_features.py` — x/y alignment, label-leakage, label-timing, and quality checks
 
 ## 16. Phase 1 limitations
 
@@ -370,33 +358,21 @@ Phase 1 is complete when:
 - sequences and long-form outputs can be consumed by downstream forecasters
 - all final features have a feature dictionary and run manifest
 
-## Current test run and limitations
+## Current run and limitations
 
-The current encoder reads
-`../embedding_json_package/build_embedding_input.json` without rewriting its
-Google Trends or target-label sections. That input contains 32 brands, 4,102
-videos, and 4,824 comments; no weekly numeric Trends values or target labels are
-available. The test run therefore creates unlabeled inputs only.
+The encoder reads `../embedding_json_package/build_embedding_input.json` (59 brands, 7,818 videos,
+6,817 comments) or its densified variant. Output: 9,322 brand-week rows (59 brands x 158 shared
+weeks) and 268 numeric input columns, joined with `bmi` / `bmi_raw` in one table. Mean,
+engagement-weighted mean, standard deviation, elementwise max and min pooling are enabled for the
+available embedding blocks; titles are encoded by both BGE and CLIP.
 
-Observed output: 5,024 brand-week rows (32 brands × 157 shared weeks), 393
-numeric channels per week, and 3,392 52-week windows. Mean, engagement-weighted
-mean, standard deviation, elementwise max, and elementwise min pooling are
-enabled for the available embedding blocks. The encoder matched 29 local
-thumbnails by video ID and generated CLIP image vectors; title text is encoded
-by both BGE and CLIP.
+Coverage depends on the JSON: the original sparse JSON carries Trends inputs for ~18 % of
+brand-weeks and 898 / 768 labels; the densified JSON (`densify_periods.py`) carries ~98 % and
+4,555 / 4,650. Video counts are retained and summarized, but most snapshots were taken after
+publication (7,720 of 7,818), so they are excluded from supervised models. Comments later than the
+input week's Sunday remain excluded. Captions and tags are absent from this input.
 
-Video counts (likes, reported comments, views, and any available shares or
-impressions) are retained and summarized. In this snapshot, 4,069 of 4,102
-posts have engagement metrics retrieved after their publication week. They are
-included for this requested embedding test and flagged, but should not be used
-as historical forecasting covariates until time-aligned snapshots are
-available. Comments later than the input week's Sunday remain excluded.
-
-This describes the original unlabeled test output: the thumbnail block had no
-training-period examples, so its PCA used all observed thumbnail weeks under
-the then-enabled unlabeled fallback. The current pipeline config disables that
-fallback. For supervised transfer learning,
-`brand_momentum_transfer_learning/prepare_data.py` passes the shared 70:10:20 training cutoff to
-`07_fit_feature_reducers.py` and rebuilds the reduced weekly vectors with
-`08_build_weekly_vectors.py`. Sparse blocks without sufficient training-date
-observations are omitted; no validation/test weeks are used to fit PCA.
+PCA/scalers are fitted on training dates only. The all-weeks fallback is disabled; the transfer
+project's `prepare_data.py` passes its 70 % cutoff to `07_fit_feature_reducers.py`, then re-runs
+`08_build_weekly_vectors.py` and `09_build_supervised_dataset.py`. Sparse blocks without enough
+training-date observations are omitted.

@@ -1,0 +1,31 @@
+brand_id,input_week_start,split_date,target_period,bmi_predicted,target,model,predicted_rank,portfolio_size,horizon_days,previous_input_week_start,previous_bmi_predicted,predicted_score_change,previous_rank,rank_improvement,rank_change_comparable,momentum_status,watchlist_action
+hennessy,2026-03-30,2026-03-30,2026-04-06,99.96373908408736,bmi,moment,1.0,30,7,2026-03-23,99.9637389989888,8.509856286309514e-08,6.0,5.0,True,Gaining traction,Review for feature or promotion
+polaroid,2026-03-30,2026-03-30,2026-04-06,99.9637389989888,bmi,moment,2.0,30,7,2026-03-23,99.96373903090075,-3.191195219187648e-08,3.0,1.0,True,Losing momentum,Investigate seasonality and competitive context
+taittinger,2026-03-30,2026-03-30,2026-04-06,99.96373897771414,bmi,moment,3.0,30,7,2026-03-23,99.96373900962612,-3.191198061358591e-08,4.5,1.5,True,Losing momentum,Investigate seasonality and competitive context
+focal,2026-03-30,2026-03-30,2026-04-06,99.96373893516486,bmi,moment,4.5,30,7,2026-03-23,99.96373892452752,1.0637336345098447e-08,8.0,3.5,True,Gaining traction,Review for feature or promotion
+steelseries,2026-03-30,2026-03-30,2026-04-06,99.96373893516486,bmi,moment,4.5,30,7,2026-03-23,99.96373900962612,-7.446126915056084e-08,4.5,0.0,True,Losing momentum,Investigate seasonality and competitive context
+olympia_le_tan,2026-03-30,2026-03-30,2026-04-06,99.9637389138902,bmi,moment,6.0,30,7,2026-03-23,99.963738807517,1.0637319292072789e-07,14.0,8.0,True,Gaining traction,Review for feature or promotion
+lomography,2026-03-30,2026-03-30,2026-04-06,99.96373889261557,bmi,moment,7.0,30,7,2026-03-23,99.96373889261557,0.0,9.0,2.0,True,Stable,Monitor
+mdf_italia,2026-03-30,2026-03-30,2026-04-06,99.96373888197824,bmi,moment,8.0,30,7,2026-03-23,99.9637389564395,-7.446125493970612e-08,7.0,-1.0,True,Losing momentum,Investigate seasonality and competitive context
+sttoke,2026-03-30,2026-03-30,2026-04-06,99.96373887134092,bmi,moment,9.0,30,7,2026-03-23,99.96373906281272,-1.9147179841638717e-07,2.0,-7.0,True,Losing momentum,Investigate seasonality and competitive context
+suck_uk,2026-03-30,2026-03-30,2026-04-06,99.9637388607036,bmi,moment,10.0,30,7,2026-03-23,99.96373882879163,3.1911966402731196e-08,11.0,1.0,True,Gaining traction,Review for feature or promotion
+master_dynamic,2026-03-30,2026-03-30,2026-04-06,99.96373883942896,bmi,moment,11.0,30,7,2026-03-23,99.96373881815433,2.127463005763275e-08,12.5,1.5,True,Gaining traction,Review for feature or promotion
+sharge,2026-03-30,2026-03-30,2026-04-06,99.96373881815433,bmi,moment,12.0,30,7,2026-03-23,99.96373877560502,4.254930274782964e-08,17.0,5.0,True,Gaining traction,Review for feature or promotion
+glas_italia,2026-03-30,2026-03-30,2026-04-06,99.963738807517,bmi,moment,13.0,30,7,2026-03-23,99.96373877560502,3.191198061358591e-08,17.0,4.0,True,Gaining traction,Review for feature or promotion
+de_le_cuona,2026-03-30,2026-03-30,2026-04-06,99.9637387649677,bmi,moment,18.5,30,7,2026-03-23,99.9637387649677,0.0,23.0,4.5,True,Stable,Monitor
+elie_bleu,2026-03-30,2026-03-30,2026-04-06,99.9637387649677,bmi,moment,18.5,30,7,2026-03-23,99.9637387649677,0.0,23.0,4.5,True,Stable,Monitor
+gingko_design,2026-03-30,2026-03-30,2026-04-06,99.9637387649677,bmi,moment,18.5,30,7,2026-03-23,99.9637387649677,0.0,23.0,4.5,True,Stable,Monitor
+l_atelier_du_vin,2026-03-30,2026-03-30,2026-04-06,99.9637387649677,bmi,moment,18.5,30,7,2026-03-23,99.9637387649677,0.0,23.0,4.5,True,Stable,Monitor
+laguiole_en_aubrac,2026-03-30,2026-03-30,2026-04-06,99.9637387649677,bmi,moment,18.5,30,7,2026-03-23,99.9637387649677,0.0,23.0,4.5,True,Stable,Monitor
+matador,2026-03-30,2026-03-30,2026-04-06,99.9637387649677,bmi,moment,18.5,30,7,2026-03-23,99.96373877560502,-1.0637322134243732e-08,17.0,-1.5,True,Losing momentum,Investigate seasonality and competitive context
+riedel,2026-03-30,2026-03-30,2026-04-06,99.9637387649677,bmi,moment,18.5,30,7,2026-03-23,99.9637387649677,0.0,23.0,4.5,True,Stable,Monitor
+society_limonta,2026-03-30,2026-03-30,2026-04-06,99.9637387649677,bmi,moment,18.5,30,7,2026-03-23,99.9637387649677,0.0,23.0,4.5,True,Stable,Monitor
+spyra,2026-03-30,2026-03-30,2026-04-06,99.9637387649677,bmi,moment,18.5,30,7,2026-03-23,99.96373881815433,-5.3186624882073374e-08,12.5,-6.0,True,Losing momentum,Investigate seasonality and competitive context
+zenlet,2026-03-30,2026-03-30,2026-04-06,99.9637387649677,bmi,moment,18.5,30,7,2026-03-23,99.9637387224184,4.254930274782964e-08,28.0,9.5,True,Gaining traction,Review for feature or promotion
+sudio,2026-03-30,2026-03-30,2026-04-06,99.96373875433038,bmi,moment,24.0,30,7,2026-03-23,99.9637387649677,-1.0637322134243732e-08,23.0,-1.0,True,Losing momentum,Investigate seasonality and competitive context
+aquazzura,2026-03-30,2026-03-30,2026-04-06,99.96373874369306,bmi,moment,25.0,30,7,2026-03-23,99.96373908408736,-3.403943082957994e-07,1.0,-24.0,True,Losing momentum,Investigate seasonality and competitive context
+poj_studio,2026-03-30,2026-03-30,2026-04-06,99.96373873305572,bmi,moment,26.0,30,7,2026-03-23,99.9637387649677,-3.191198061358591e-08,23.0,-3.0,True,Losing momentum,Investigate seasonality and competitive context
+buben_zorweg,2026-03-30,2026-03-30,2026-04-06,99.9637387224184,bmi,moment,27.5,30,7,2026-03-23,99.96373879687968,-7.446128336141555e-08,15.0,-12.5,True,Losing momentum,Investigate seasonality and competitive context
+theragun,2026-03-30,2026-03-30,2026-04-06,99.9637387224184,bmi,moment,27.5,30,7,2026-03-23,99.96373883942896,-1.1701055768753577e-07,10.0,-17.5,True,Losing momentum,Investigate seasonality and competitive context
+stern_pinball,2026-03-30,2026-03-30,2026-04-06,99.96373871178108,bmi,moment,29.0,30,7,2026-03-23,99.96373871178108,0.0,29.0,0.0,True,Stable,Monitor
+dji,2026-03-30,2026-03-30,2026-04-06,99.96373832883752,bmi,moment,30.0,30,7,2026-03-23,99.9637385309466,-2.0210907791806676e-07,30.0,0.0,True,Losing momentum,Investigate seasonality and competitive context

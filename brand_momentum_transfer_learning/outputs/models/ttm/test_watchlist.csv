@@ -1,0 +1,31 @@
+brand_id,input_week_start,split_date,target_period,bmi_predicted,target,model,predicted_rank,portfolio_size,horizon_days,previous_input_week_start,previous_bmi_predicted,predicted_score_change,previous_rank,rank_improvement,rank_change_comparable,momentum_status,watchlist_action
+dji,2026-11-02,2026-11-02,2026-11-09,103.84550533898668,bmi,ttm,1.0,30,7,2026-10-26,102.0150186315222,1.8304867074644875,2.0,1.0,True,Gaining traction,Review for feature or promotion
+theragun,2026-11-02,2026-11-02,2026-11-09,102.94267888866749,bmi,ttm,2.0,30,7,2026-10-26,102.02475390861012,0.9179249800573643,1.0,-1.0,True,Gaining traction,Review for feature or promotion
+sttoke,2026-11-02,2026-11-02,2026-11-09,101.9076546939721,bmi,ttm,3.0,30,7,2026-10-26,99.92422410285155,1.9834305911205519,25.0,22.0,True,Gaining traction,Review for feature or promotion
+focal,2026-11-02,2026-11-02,2026-11-09,101.84597099119968,bmi,ttm,4.0,30,7,2026-10-26,101.52650174646276,0.31946924473692206,6.0,2.0,True,Gaining traction,Review for feature or promotion
+polaroid,2026-11-02,2026-11-02,2026-11-09,101.62124709697488,bmi,ttm,5.0,30,7,2026-10-26,101.5538149853975,0.06743211157738926,5.0,0.0,True,Gaining traction,Review for feature or promotion
+aquazzura,2026-11-02,2026-11-02,2026-11-09,101.04978956566102,bmi,ttm,6.0,30,7,2026-10-26,100.66383548414484,0.38595408151617505,10.0,4.0,True,Gaining traction,Review for feature or promotion
+master_dynamic,2026-11-02,2026-11-02,2026-11-09,100.78981745833694,bmi,ttm,7.0,30,7,2026-10-26,101.5543424263712,-0.7645249680342658,4.0,-3.0,True,Losing momentum,Investigate seasonality and competitive context
+taittinger,2026-11-02,2026-11-02,2026-11-09,100.6515727793514,bmi,ttm,8.0,30,7,2026-10-26,101.81543183544812,-1.163859056096726,3.0,-5.0,True,Losing momentum,Investigate seasonality and competitive context
+steelseries,2026-11-02,2026-11-02,2026-11-09,100.6496969514419,bmi,ttm,9.0,30,7,2026-10-26,100.87582220646604,-0.2261252550241437,8.0,-1.0,True,Losing momentum,Investigate seasonality and competitive context
+hennessy,2026-11-02,2026-11-02,2026-11-09,100.6484899983393,bmi,ttm,10.0,30,7,2026-10-26,99.16583576332572,1.4826542350135838,28.0,18.0,True,Gaining traction,Review for feature or promotion
+sharge,2026-11-02,2026-11-02,2026-11-09,100.53478468510706,bmi,ttm,11.0,30,7,2026-10-26,101.10822982130992,-0.5734451362028636,7.0,-4.0,True,Losing momentum,Investigate seasonality and competitive context
+spyra,2026-11-02,2026-11-02,2026-11-09,100.263261084338,bmi,ttm,12.0,30,7,2026-10-26,99.42917794445432,0.8340831398836741,27.0,15.0,True,Gaining traction,Review for feature or promotion
+lomography,2026-11-02,2026-11-02,2026-11-09,100.1737015984946,bmi,ttm,13.0,30,7,2026-10-26,100.80290825737283,-0.6292066588782319,9.0,-4.0,True,Losing momentum,Investigate seasonality and competitive context
+zenlet,2026-11-02,2026-11-02,2026-11-09,100.15918280280506,bmi,ttm,14.0,30,7,2026-10-26,100.15890695577114,0.00027584703391880794,13.0,-1.0,True,Gaining traction,Review for feature or promotion
+glas_italia,2026-11-02,2026-11-02,2026-11-09,100.15914178529148,bmi,ttm,15.0,30,7,2026-10-26,100.1490112253183,0.010130559973177355,17.0,2.0,True,Gaining traction,Review for feature or promotion
+poj_studio,2026-11-02,2026-11-02,2026-11-09,100.158535628135,bmi,ttm,16.0,30,7,2026-10-26,100.15828220457584,0.0002534235591582501,15.0,-1.0,True,Gaining traction,Review for feature or promotion
+society_limonta,2026-11-02,2026-11-02,2026-11-09,100.1577688048672,bmi,ttm,17.0,30,7,2026-10-26,100.15875177851792,-0.0009829736507214193,14.0,-3.0,True,Losing momentum,Investigate seasonality and competitive context
+olympia_le_tan,2026-11-02,2026-11-02,2026-11-09,100.15641446103106,bmi,ttm,18.0,30,7,2026-10-26,100.13269336063476,0.023721100396301154,18.0,0.0,True,Gaining traction,Review for feature or promotion
+matador,2026-11-02,2026-11-02,2026-11-09,100.15592344224788,bmi,ttm,19.0,30,7,2026-10-26,98.01981970859065,2.1361037336572366,30.0,11.0,True,Gaining traction,Review for feature or promotion
+l_atelier_du_vin,2026-11-02,2026-11-02,2026-11-09,100.15567482675824,bmi,ttm,20.0,30,7,2026-10-26,100.15543786977354,0.00023695698470760362,16.0,-4.0,True,Gaining traction,Review for feature or promotion
+laguiole_en_aubrac,2026-11-02,2026-11-02,2026-11-09,100.15308583023304,bmi,ttm,21.0,30,7,2026-10-26,100.26306476192332,-0.10997893169027861,12.0,-9.0,True,Losing momentum,Investigate seasonality and competitive context
+suck_uk,2026-11-02,2026-11-02,2026-11-09,100.14369141549108,bmi,ttm,22.0,30,7,2026-10-26,100.26968879252544,-0.1259973770343663,11.0,-11.0,True,Losing momentum,Investigate seasonality and competitive context
+buben_zorweg,2026-11-02,2026-11-02,2026-11-09,100.1298066467416,bmi,ttm,24.5,30,7,2026-10-26,100.1298066467416,0.0,20.5,-4.0,True,Stable,Monitor
+de_le_cuona,2026-11-02,2026-11-02,2026-11-09,100.1298066467416,bmi,ttm,24.5,30,7,2026-10-26,100.1298066467416,0.0,20.5,-4.0,True,Stable,Monitor
+elie_bleu,2026-11-02,2026-11-02,2026-11-09,100.1298066467416,bmi,ttm,24.5,30,7,2026-10-26,100.09381492738434,0.03599171935725565,23.0,-1.5,True,Gaining traction,Review for feature or promotion
+sudio,2026-11-02,2026-11-02,2026-11-09,100.1298066467416,bmi,ttm,24.5,30,7,2026-10-26,100.1298066467416,0.0,20.5,-4.0,True,Stable,Monitor
+gingko_design,2026-11-02,2026-11-02,2026-11-09,100.10811344541004,bmi,ttm,27.0,30,7,2026-10-26,100.1298066467416,-0.021693201331558498,20.5,-6.5,True,Losing momentum,Investigate seasonality and competitive context
+riedel,2026-11-02,2026-11-02,2026-11-09,99.73551796814829,bmi,ttm,28.0,30,7,2026-10-26,99.95325918382264,-0.21774121567435145,24.0,-4.0,True,Losing momentum,Investigate seasonality and competitive context
+mdf_italia,2026-11-02,2026-11-02,2026-11-09,99.4087727951682,bmi,ttm,29.0,30,7,2026-10-26,99.78906131134312,-0.38028851617491455,26.0,-3.0,True,Losing momentum,Investigate seasonality and competitive context
+stern_pinball,2026-11-02,2026-11-02,2026-11-09,97.06879802018032,bmi,ttm,30.0,30,7,2026-10-26,98.30360116353428,-1.2348031433539575,29.0,-1.0,True,Losing momentum,Investigate seasonality and competitive context

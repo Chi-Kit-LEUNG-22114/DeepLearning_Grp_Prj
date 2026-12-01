@@ -2,36 +2,33 @@
 
 ## Current run at a glance
 
-The encoder writes **one row per brand per Monday-start week**. The current
-weekly feature table has **5,024 rows**: 32 brands across 157 calendar weeks.
-Each row contains **393 numeric input features**.
-
-The row is conceptually:
+The encoder writes **one row per brand per Monday-start week** and saves the label with it:
 
 ```text
-[brand_id, week_start | 393 numeric features]
+[brand_id, week_start, target_period | bmi, bmi_raw | numeric features ...]
 ```
 
-`brand_id` and `week_start` are metadata, not numeric model channels. The
-unlabeled sequence file stores each history window as
-`X[brand, 52 weeks, 393 features]`; the current output has 3,392 such windows.
+`output/dataset/brand_week_dataset.parquet` holds this joint `[y, x]` table (9,322 rows = 59
+brands x 158 weeks) and `dataset_manifest.json` lists which columns are y and which are x. The
+inputs-only table `output/weekly/brand_week_features.parquet` has the same rows without the labels.
+`brand_id`, `week_start` and `target_period` are metadata, not model channels. There are no
+52-week windows: one row is one training sample.
 
-## Important: label and Google Trends are not in this vector
+The counts in the layout tables below describe the earlier 393-channel test export. In the
+current joint table 268 numeric columns are inputs (e.g. no image `std` block, and the Google Trends
+block is present); the transfer project drops a further 102 post-publication columns, leaving 166
+model inputs. For the authoritative list read `dataset_manifest.json` (`x_columns`).
 
-The input JSON has no numeric weekly Google Trends values and no available
-target-label values. The encoder did **not** insert either one, and it did not
-rewrite those JSON sections. In particular, the current vector does **not**
-start with a label or a Google Trends value:
+## Google Trends and the labels
 
-```text
-target label:       not present
-Google Trends:      not present
-daily search rate:  not present
-```
+Google Trends features are part of `x` (current weekly mean, lags 1/2/4/8/13/26/52, differences,
+rolling means and stds, slopes and acceleration, plus `trends_available`). They use only data up to
+the end of the input week. In the densified JSON they are available for ~98 % of brand-weeks; in
+the original sparse JSON only for ~18 %, which leaves the lag features mostly empty.
 
-The supervised `train`, `validation`, and `test` NPZ files consequently have
-zero labelled samples. `weekly_input_windows.npz` contains the unlabeled `X`
-windows.
+`bmi` and `bmi_raw` are the **next** week's mean daily index (`target_period` = `week_start + 7`).
+They are never part of `x`, and the old Google-Trends target `target_gt_t_plus_1` is dropped from the
+inputs.
 
 ## Exact feature order and occupied dimensions
 
@@ -121,9 +118,9 @@ reductions are:
 The original unlabeled test table used a configured all-weeks fallback for
 sparse thumbnail/comment reducers. That historical table is not suitable for
 supervised evaluation. The current config disables the fallback. The transfer
-project computes the shared chronological training cutoff, invokes this
-encoder's reducer and weekly-vector stages with that cutoff, and then consumes
-the resulting reduced table. Sparse blocks with insufficient training-date
+project computes the shared chronological training cutoff from the joint table,
+invokes this encoder's reducer (07), weekly-vector (08) and dataset (09) stages
+with that cutoff, and then consumes the refreshed joint table. Sparse blocks with insufficient training-date
 examples are omitted rather than fitted on validation/test weeks.
 
 ## Known duplication and timing caveats

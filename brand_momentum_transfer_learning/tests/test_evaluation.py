@@ -13,11 +13,13 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from brand_momentum_transfer.baselines import summarize_windows
+from brand_momentum_transfer.baselines import check_rows
+from brand_momentum_transfer.config import apply_target
 from brand_momentum_transfer.data import select_feature_set
 from brand_momentum_transfer.evaluation import (
-    build_watchlist, compare_prediction_tables, evaluate_predictions,
-    export_evaluation, regression_metrics, validate_predictions,
+    build_watchlist, classification_metrics, compare_prediction_tables,
+    evaluate_predictions, export_evaluation, regression_metrics,
+    topk_ranking_metrics, validate_predictions,
 )
 
 
@@ -117,11 +119,15 @@ class EvaluationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             compare_prediction_tables({"a": example(), "b": example().iloc[:2]})
 
-    def test_summary_preserves_temporal_order(self):
-        values = np.array([[[1., 2.], [3., 6.]]])
-        np.testing.assert_array_equal(summarize_windows(values), [[3, 6, 2, 4, 2, 4]])
+    def test_baselines_take_plain_feature_rows(self):
+        values = np.array([[1., 2.], [3., 6.]])
+        np.testing.assert_array_equal(check_rows(values), values)
         with self.assertRaises(ValueError):
-            summarize_windows(np.zeros((1, 0, 2)))
+            check_rows(np.zeros((1, 0)))
+        with self.assertRaises(ValueError):
+            check_rows(np.zeros((2, 52, 3)))  # history windows are no longer an input format
+        with self.assertRaises(ValueError):
+            check_rows(np.array([[1., np.nan]]))
 
     def test_ablation_selection(self):
         names = ["google_trends", "gt_lag_1", "trends_available", "title_bge__mean__pca_001", "post_count__scaled"]
@@ -153,6 +159,62 @@ class EvaluationTests(unittest.TestCase):
             ], check=True, capture_output=True, text=True)
             self.assertTrue((output / "comparison/test_evaluation.csv").is_file())
             self.assertEqual(len(pd.read_csv(output / "models/ttm/test_watchlist.csv")), 2)
+
+    def test_precision_recall_perfect_and_chance(self):
+        metrics = classification_metrics([1, 2, 3, 4], [1, 2, 3, 4], threshold=3)
+        self.assertEqual(metrics["precision"], 1)
+        self.assertEqual(metrics["recall"], 1)
+        self.assertEqual(metrics["f1"], 1)
+        self.assertEqual(metrics["accuracy"], 1)
+        # Predicting one right and one wrong brand as high momentum.
+        metrics = classification_metrics([1, 2, 3, 4], [1, 4, 3, 2], threshold=3)
+        self.assertEqual(metrics["precision"], 0.5)
+        self.assertEqual(metrics["recall"], 0.5)
+        self.assertEqual(metrics["true_positive"], 1)
+        # Default threshold is the median of actual outcomes.
+        metrics = classification_metrics([1, 2, 3, 4], [1, 2, 3, 4])
+        self.assertEqual(metrics["high_momentum_threshold"], 2.5)
+        # No predicted positives leaves precision undefined, not zero-dividing.
+        metrics = classification_metrics([1, 2, 3, 4], [0, 0, 0, 0], threshold=3)
+        self.assertTrue(np.isnan(metrics["precision"]))
+        self.assertEqual(metrics["recall"], 0)
+
+    def test_topk_precision_recall_per_date(self):
+        from brand_momentum_transfer.evaluation import rank_predictions
+        frame = example()
+        ranked = rank_predictions(frame)
+        metrics = topk_ranking_metrics(ranked, top_fraction=0.5)
+        self.assertEqual(metrics["mean_precision_at_k"], 1)
+        self.assertEqual(metrics["mean_recall_at_k"], 1)
+        self.assertEqual(metrics["topk_date_count"], 2)
+        # Swap the two brands' predictions within each date.
+        frame["bmi_predicted"] = [3., 1., 2., 4.]
+        metrics = topk_ranking_metrics(rank_predictions(frame), top_fraction=0.5)
+        self.assertEqual(metrics["mean_precision_at_k"], 0)
+        with self.assertRaises(ValueError):
+            topk_ranking_metrics(ranked, top_fraction=0)
+
+    def test_evaluation_reports_include_precision_recall(self):
+        metrics, _, _ = evaluate_predictions(example(), high_momentum_threshold=2.5)
+        for key in ("precision", "recall", "f1", "accuracy", "mean_precision_at_k", "mean_recall_at_k"):
+            self.assertIn(key, metrics)
+        self.assertEqual(metrics["precision"], 1)
+        self.assertEqual(metrics["high_momentum_threshold"], 2.5)
+
+    def test_target_override_isolates_outputs(self):
+        config = {
+            "columns": {"target": "bmi"},
+            "paths": {"output": "outputs"},
+        }
+        apply_target(config, None)
+        self.assertEqual(config["paths"]["output"], "outputs")
+        apply_target(config, "bmi")
+        self.assertEqual(config["paths"]["output"], "outputs")
+        apply_target(config, "bmi_raw")
+        self.assertEqual(config["columns"]["target"], "bmi_raw")
+        self.assertEqual(config["paths"]["output"], "outputs/bmi_raw")
+        with self.assertRaises(ValueError):
+            apply_target(config, "not_a_target")
 
 
 if __name__ == "__main__":

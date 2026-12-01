@@ -36,7 +36,7 @@ class BaselineTests(unittest.TestCase):
 
     def test_selection_and_scaling_receive_no_test_data(self):
         def arrays(date, features, labels):
-            return {"X": np.full((2, 2, 1), features, dtype=np.float32),
+            return {"X": np.full((2, 1), features, dtype=np.float32),
                     "y_raw": np.array(labels, dtype=np.float32),
                     "brand_id": np.array(["a", "b"]),
                     "input_week_start": np.array([date] * 2),
@@ -45,14 +45,14 @@ class BaselineTests(unittest.TestCase):
                 "validation": arrays("2026-01-12", 5, [10, 10]),
                 "test": arrays("2026-01-19", 99, [1000, 1000])}
         manifest = {"sample_counts": {name: 2 for name in data},
-                    "split_basis": "input_week_start", "feature_names": ["x"],
-                    "context_length": 2}
+                    "split_basis": "week_start", "feature_names": ["x"]}
         fitted = []
 
         class FakePipeline:
             def __init__(self, alpha):
                 self.alpha = alpha
                 self.steps = [("scaler", SimpleNamespace(mean_=np.zeros(3), scale_=np.ones(3))),
+                              ("clip", SimpleNamespace()),
                               ("ridge", SimpleNamespace(coef_=np.zeros(3), intercept_=alpha))]
 
             def fit(self, x, y):
@@ -62,7 +62,7 @@ class BaselineTests(unittest.TestCase):
             def predict(self, x):
                 return np.full(len(x), self.alpha)
 
-        def pipeline(scaler, estimator):
+        def pipeline(scaler, clipper, estimator):
             return FakePipeline(estimator.alpha)
 
         with tempfile.TemporaryDirectory() as tmp, patch(
@@ -74,7 +74,7 @@ class BaselineTests(unittest.TestCase):
             self.assertEqual(saved["alpha"], 10)  # 1000 would win on test, but must not be selected.
             self.assertEqual(len(fitted), 3)
             for _, x, y in fitted:
-                np.testing.assert_array_equal(x, [[1, 1, 0], [1, 1, 0]])
+                np.testing.assert_array_equal(x, [[1], [1]])  # raw rows, training split only
                 np.testing.assert_array_equal(y, [2, 4])
             predicted = pd.read_csv(output / "baselines/training_mean/test_predictions.csv")
             np.testing.assert_array_equal(predicted.bmi_predicted, [3, 3])

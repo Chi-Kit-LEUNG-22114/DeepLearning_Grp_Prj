@@ -17,6 +17,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 from brand_momentum_transfer.data import transform_feature_table  # noqa: E402
 from brand_momentum_transfer.models import (  # noqa: E402
     Chronos2MultimodalRegressor,
+    MomentMultimodalRegressor,
     TTMMultimodalRegressor,
 )
 from brand_momentum_transfer.training import resolve_device  # noqa: E402
@@ -31,7 +32,7 @@ def main() -> None:
     parser.add_argument(
         "--features",
         required=True,
-        help="New reduced weekly feature Parquet/CSV table from brand_momentum_encoder.",
+        help="Reduced weekly feature table (or the joint dataset) from brand_momentum_encoder; one prediction per brand-week row.",
     )
     parser.add_argument("--output", required=True, help="Destination CSV for BMI predictions.")
     parser.add_argument("--brand-column", default="brand_id")
@@ -58,7 +59,12 @@ def main() -> None:
     model_name = model_meta["model_name"]
     feature_groups = model_meta["feature_groups_indices"]
     model_config = dict(model_meta["model_config"])
-    model_config["context_length"] = int(model_meta["context_length"])
+    if model_meta.get("input_mode") != "row":
+        raise ValueError(
+            "This checkpoint predates the row-level design (it expects 52-week windows). "
+            "Retrain with train_compare.py."
+        )
+    model_config["sequence_length"] = int(model_meta["sequence_length"])
     model_config["backbone_config"] = model_meta["backbone_config"]
     if model_name == "ttm":
         model = TTMMultimodalRegressor(
@@ -66,6 +72,10 @@ def main() -> None:
         )
     elif model_name == "chronos2":
         model = Chronos2MultimodalRegressor(
+            feature_groups, model_config, dropout=float(model_meta["dropout"])
+        )
+    elif model_name == "moment":
+        model = MomentMultimodalRegressor(
             feature_groups, model_config, dropout=float(model_meta["dropout"])
         )
     else:
@@ -85,24 +95,28 @@ def main() -> None:
         feature_df = pd.read_csv(feature_path)
     else:
         raise ValueError("Prediction input must be Parquet or CSV.")
-    context_length = int(model_meta["context_length"])
-    x, brands, input_dates = transform_feature_table(
+    needs_masks = getattr(model, "fusion", None) is not None  # gated-fusion MOMENT
+    prepared = transform_feature_table(
         feature_df=feature_df,
         preprocessor=preprocessor,
         brand_col=args.brand_column,
         week_col=args.week_column,
-        context_length=context_length,
+        return_masks=needs_masks,
     )
+    x, brands, input_dates = prepared[:3]
+    masks = prepared[3] if needs_masks else np.zeros((len(x), 0), dtype=np.float32)
 
-    batch_size = 2 if model_name == "chronos2" else 16
+    batch_size = 2 if model_name == "chronos2" else 16 if model_name == "ttm" else 8
     output_scaled: list[float] = []
     with torch.no_grad():
         for start in range(0, len(x), batch_size):
             batch = torch.from_numpy(x[start:start + batch_size]).to(device)
+            batch_masks = torch.from_numpy(masks[start:start + batch_size]).to(device)
             output_scaled.extend(
-                model(batch).detach().cpu().numpy().reshape(-1).tolist()
+                model(batch, batch_masks).detach().cpu().numpy().reshape(-1).tolist()
             )
     target_scaler = model_meta["target_scaler"]
+    target_name = model_meta.get("target_column", "bmi")
     predictions = (
         np.asarray(output_scaled, dtype=np.float64) * float(target_scaler["scale"])
         + float(target_scaler["mean"])
@@ -111,6 +125,7 @@ def main() -> None:
         {
             "brand_id": brands,
             "input_week_start": input_dates,
+            "target": target_name,
             "bmi_predicted": predictions,
             "model": model_name,
         }

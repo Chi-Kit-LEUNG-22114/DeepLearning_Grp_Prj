@@ -1,0 +1,31 @@
+brand_id,input_week_start,target_period,bmi_predicted,target,model,predicted_rank,portfolio_size,horizon_days,previous_input_week_start,previous_bmi_predicted,predicted_score_change,previous_rank,rank_improvement,rank_change_comparable,momentum_status,watchlist_action
+dji,2026-11-02,2026-11-09,104.935875,bmi,ridge,1.0,30,7,2026-10-26,102.9329,2.002974999999992,2.0,1.0,True,Gaining traction,Review for feature or promotion
+theragun,2026-11-02,2026-11-09,102.23831,bmi,ridge,2.0,30,7,2026-10-26,102.0034,0.23490999999999929,3.0,1.0,True,Gaining traction,Review for feature or promotion
+focal,2026-11-02,2026-11-09,101.699455,bmi,ridge,3.0,30,7,2026-10-26,101.122475,0.576980000000006,5.0,2.0,True,Gaining traction,Review for feature or promotion
+master_dynamic,2026-11-02,2026-11-09,101.31782,bmi,ridge,4.0,30,7,2026-10-26,101.540375,-0.22255499999999984,4.0,0.0,True,Losing momentum,Investigate seasonality and competitive context
+sttoke,2026-11-02,2026-11-09,101.0566,bmi,ridge,5.0,30,7,2026-10-26,100.24475,0.8118500000000068,18.0,13.0,True,Gaining traction,Review for feature or promotion
+polaroid,2026-11-02,2026-11-09,100.98147,bmi,ridge,6.0,30,7,2026-10-26,104.12076,-3.1392900000000026,1.0,-5.0,True,Losing momentum,Investigate seasonality and competitive context
+steelseries,2026-11-02,2026-11-09,100.77799,bmi,ridge,7.0,30,7,2026-10-26,100.667206,0.11078400000000954,9.0,2.0,True,Gaining traction,Review for feature or promotion
+aquazzura,2026-11-02,2026-11-09,100.72449,bmi,ridge,8.0,30,7,2026-10-26,100.76416,-0.03967000000000098,7.0,-1.0,True,Losing momentum,Investigate seasonality and competitive context
+lomography,2026-11-02,2026-11-09,100.694496,bmi,ridge,9.0,30,7,2026-10-26,99.32139,1.373106000000007,26.0,17.0,True,Gaining traction,Review for feature or promotion
+gingko_design,2026-11-02,2026-11-09,100.62729,bmi,ridge,10.0,30,7,2026-10-26,100.28732,0.3399700000000081,15.5,5.5,True,Gaining traction,Review for feature or promotion
+sharge,2026-11-02,2026-11-09,100.61722,bmi,ridge,11.0,30,7,2026-10-26,100.69269,-0.07546999999999571,8.0,-3.0,True,Losing momentum,Investigate seasonality and competitive context
+taittinger,2026-11-02,2026-11-09,100.58151,bmi,ridge,12.0,30,7,2026-10-26,100.84607,-0.264560000000003,6.0,-6.0,True,Losing momentum,Investigate seasonality and competitive context
+hennessy,2026-11-02,2026-11-09,100.56595,bmi,ridge,13.0,30,7,2026-10-26,100.51199,0.05396000000000356,11.0,-2.0,True,Gaining traction,Review for feature or promotion
+olympia_le_tan,2026-11-02,2026-11-09,100.56419,bmi,ridge,14.0,30,7,2026-10-26,100.06697,0.49721999999999866,19.0,5.0,True,Gaining traction,Review for feature or promotion
+riedel,2026-11-02,2026-11-09,100.34277,bmi,ridge,15.0,30,7,2026-10-26,100.43586,-0.09309000000000367,12.0,-3.0,True,Losing momentum,Investigate seasonality and competitive context
+buben_zorweg,2026-11-02,2026-11-09,100.28732,bmi,ridge,17.5,30,7,2026-10-26,100.28732,0.0,15.5,-2.0,True,Stable,Monitor
+de_le_cuona,2026-11-02,2026-11-09,100.28732,bmi,ridge,17.5,30,7,2026-10-26,100.28732,0.0,15.5,-2.0,True,Stable,Monitor
+elie_bleu,2026-11-02,2026-11-09,100.28732,bmi,ridge,17.5,30,7,2026-10-26,100.53488,-0.2475600000000071,10.0,-7.5,True,Losing momentum,Investigate seasonality and competitive context
+sudio,2026-11-02,2026-11-09,100.28732,bmi,ridge,17.5,30,7,2026-10-26,100.28732,0.0,15.5,-2.0,True,Stable,Monitor
+glas_italia,2026-11-02,2026-11-09,100.0741,bmi,ridge,20.0,30,7,2026-10-26,99.63817,0.43592999999999904,24.0,4.0,True,Gaining traction,Review for feature or promotion
+zenlet,2026-11-02,2026-11-09,100.020966,bmi,ridge,21.0,30,7,2026-10-26,100.003105,0.017860999999996352,21.0,0.0,True,Gaining traction,Review for feature or promotion
+society_limonta,2026-11-02,2026-11-09,99.99057,bmi,ridge,22.0,30,7,2026-10-26,100.005226,-0.014655999999988012,20.0,-2.0,True,Losing momentum,Investigate seasonality and competitive context
+poj_studio,2026-11-02,2026-11-09,99.9707,bmi,ridge,23.0,30,7,2026-10-26,99.94947,0.021229999999988536,22.0,-1.0,True,Gaining traction,Review for feature or promotion
+laguiole_en_aubrac,2026-11-02,2026-11-09,99.908325,bmi,ridge,24.0,30,7,2026-10-26,99.52799,0.3803350000000023,25.0,1.0,True,Gaining traction,Review for feature or promotion
+matador,2026-11-02,2026-11-09,99.83455,bmi,ridge,25.0,30,7,2026-10-26,92.47019,7.364359999999991,30.0,5.0,True,Gaining traction,Review for feature or promotion
+l_atelier_du_vin,2026-11-02,2026-11-09,99.809265,bmi,ridge,26.0,30,7,2026-10-26,99.78398,0.02528499999999667,23.0,-3.0,True,Gaining traction,Review for feature or promotion
+spyra,2026-11-02,2026-11-09,99.23355,bmi,ridge,27.0,30,7,2026-10-26,98.50547,0.7280799999999914,27.0,0.0,True,Gaining traction,Review for feature or promotion
+suck_uk,2026-11-02,2026-11-09,99.08881,bmi,ridge,28.0,30,7,2026-10-26,100.36606,-1.2772500000000093,13.0,-15.0,True,Losing momentum,Investigate seasonality and competitive context
+mdf_italia,2026-11-02,2026-11-09,97.80986,bmi,ridge,29.0,30,7,2026-10-26,97.947945,-0.1380850000000038,28.0,-1.0,True,Losing momentum,Investigate seasonality and competitive context
+stern_pinball,2026-11-02,2026-11-09,95.0339,bmi,ridge,30.0,30,7,2026-10-26,96.97402,-1.9401199999999932,29.0,-1.0,True,Losing momentum,Investigate seasonality and competitive context

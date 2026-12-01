@@ -2,6 +2,7 @@ from __future__ import annotations
 import glob
 import json
 from pathlib import Path
+import numpy as np
 import pandas as pd
 from .common import read_any, stable_id, normalize_missing_text
 
@@ -10,7 +11,22 @@ CANON={
 "comments":["comment_id","post_id","created_at","text","likes","parent_comment_id","source_name","source_file"],
 "images":["image_id","post_id","image_path","image_order","source_name","source_file"],
 "trends":["brand_id","date","google_trends","geo","query","source_name","source_file"],
-"brands":["brand_id","brand_name","industry","market","primary_language","source_name","source_file"]}
+"brands":["brand_id","brand_name","industry","market","primary_language","source_name","source_file"],
+"labels":["brand_id","input_week_start","target_period","bmi","bmi_raw","bmi_available","bmi_raw_available","source_name","source_file"]}
+
+# Supervised targets carried through the encoder. Each is the mean of the next
+# Monday-Sunday week's daily values (see embedding_json_package/attach_bmi_labels.py).
+LABEL_TARGETS = ("bmi", "bmi_raw")
+
+def _finite_label(entry: dict) -> float | None:
+    """Return a label value only when it is marked available and finite."""
+    if not isinstance(entry, dict) or not entry.get("value_available"):
+        return None
+    try:
+        number = float(entry.get("value"))
+    except (TypeError, ValueError):
+        return None
+    return number if np.isfinite(number) else None
 
 def expand_patterns(patterns:list[str], base:Path)->list[Path]:
     out=[]
@@ -136,10 +152,88 @@ def ingest_embedding_json(path: str | Path, image_root: str | Path | None = None
                         "source_name": "embedding_json",
                         "source_file": str(path),
                     })
-        # Trends metadata in this JSON describes the query, not observed weekly values.
-        # Do not fabricate numerical trend observations.
+        for period in brand.get("periods") or []:
+            # One label row per input week (including weeks with no label), so the
+            # weekly table can carry [y, x] together. Values are only taken when the
+            # source marks them available and finite; nothing is fabricated.
+            week_start_value = normalize_missing_text(period.get("week_start"))
+            if week_start_value:
+                labels = period.get("target_label") or {}
+                label_row = {
+                    "brand_id": brand_id,
+                    "input_week_start": week_start_value,
+                    "target_period": None,
+                    "source_name": "embedding_json",
+                    "source_file": str(path),
+                }
+                for target in LABEL_TARGETS:
+                    entry = labels.get(target) or {}
+                    label_row[target] = _finite_label(entry)
+                    label_row[f"{target}_available"] = int(label_row[target] is not None)
+                    if label_row["target_period"] is None:
+                        label_row["target_period"] = entry.get("target_period_start")
+                if label_row["target_period"] is None and period.get("week_end"):
+                    label_row["target_period"] = str(
+                        (pd.Timestamp(period["week_end"]) + pd.Timedelta(days=1)).date()
+                    )
+                rows["labels"].append(label_row)
 
-    return {
+            # Observed Google Trends values (attached by attach_wide_google_trends.py).
+            # Only ingest values explicitly marked available; never fabricate them.
+            trends = period.get("google_trends") or {}
+            if not trends.get("value_available"):
+                continue
+            value = trends.get("value")
+            period_start = normalize_missing_text(period.get("week_start")) or normalize_missing_text(
+                trends.get("period_start")
+            )
+            if isinstance(value, (list, tuple)):
+                dates = trends.get("value_dates") or []
+                for offset, item in enumerate(value):
+                    if item is None:
+                        continue
+                    try:
+                        numeric_value = float(item)
+                    except (TypeError, ValueError):
+                        continue
+                    if not pd.notna(numeric_value):
+                        continue
+                    if offset < len(dates) and normalize_missing_text(dates[offset]):
+                        date = str(dates[offset])
+                    elif period_start:
+                        date = str((pd.Timestamp(period_start) + pd.Timedelta(days=offset)).date())
+                    else:
+                        continue
+                    rows["trends"].append({
+                        "brand_id": brand_id,
+                        "date": date,
+                        "google_trends": numeric_value,
+                        "geo": trends.get("geo"),
+                        "query": trends.get("query"),
+                        "source_name": "embedding_json",
+                        "source_file": str(path),
+                    })
+            elif value is not None and period_start:
+                # A single weekly observation is dated at the week start.
+                try:
+                    numeric_value = float(value)
+                except (TypeError, ValueError):
+                    continue
+                if pd.notna(numeric_value):
+                    rows["trends"].append({
+                        "brand_id": brand_id,
+                        "date": period_start,
+                        "google_trends": numeric_value,
+                        "geo": trends.get("geo"),
+                        "query": trends.get("query"),
+                        "source_name": "embedding_json",
+                        "source_file": str(path),
+                    })
+
+    tables = {
         kind: pd.DataFrame(data, columns=CANON[kind])
         for kind, data in rows.items()
     }
+    for column in ("bmi", "bmi_raw"):
+        tables["labels"][column] = pd.to_numeric(tables["labels"][column], errors="coerce").astype("float64")
+    return tables

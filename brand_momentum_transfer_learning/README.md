@@ -1,317 +1,273 @@
 # Multimodal Brand Momentum Transfer Learning
 
-This project compares two pretrained time-series backbones—IBM Granite TinyTimeMixer (TTM) and Chronos-2—on one task:
+This project compares three pretrained time-series backbones, IBM Granite TinyTimeMixer (TTM),
+Chronos-2 and MOMENT-1-large, on one task:
 
-> Given the recent weekly multimodal input for a brand, predict its provided future Brand Momentum Index (BMI) as one continuous scalar.
+> Given **one brand's feature vector for one week**, predict that brand's **next-week Brand
+> Momentum Index** (BMI) as one continuous scalar.
 
-This is **regression**, not classification. No BMI formula is implemented here. BMI values must be supplied in a label file and paired with their input cutoff. The target may use any numeric scale; the target scaler is fitted on training labels and its inverse is applied to saved predictions.
+It is **regression**, not classification, and **one sample is one row**: a brand-week input vector
+`x` (Google Trends features plus pooled CLIP/BGE text, image and comment embeddings and numeric
+context) paired with its label `y`. There is **no 52-week history window**. The backbones are
+borrowed for their pretrained weights; what is swapped is the input structure (a feature row
+instead of a calendar series) and the output (one BMI value instead of a forecast horizon).
 
-Training and inference are deliberately **not run** during project setup. The current encoder output has no BMI labels, so there are no supervised samples to train on yet.
+Training is never run by project setup, by `prepare_data.py`, or by the tests.
 
 ## Project layout
 
 ```text
 brand_momentum_transfer_learning/
-├── README.md
-├── requirements.txt
 ├── config/default.yaml
-├── data/labels/                 # Put the BMI label table here
 ├── src/brand_momentum_transfer/
-│   ├── data.py                  # Join, chronological split, train-only scaling, windows
-│   ├── training.py              # Shared train/evaluate/checkpoint loop
-│   ├── evaluation.py            # Metrics, date-wise rankings, watchlists; no training
-│   ├── baselines.py             # Training mean and validation-selected Ridge references
+│   ├── data.py            # joint [y, x] loading, joint row cleaning, chronological split, train-only scaling
+│   ├── training.py        # shared train/evaluate/checkpoint loop with live terminal output
+│   ├── evaluation.py      # metrics (MAE/RMSE/R2/correlations/precision/recall), rankings, watchlists
+│   ├── baselines.py       # training mean + validation-selected Ridge on the same rows
 │   └── models/
-│       ├── common.py            # Per-modality adapters and scalar regression head
-│       ├── ttm.py               # TTM r2.1 transfer-learning model
-│       └── chronos2.py          # Chronos-2 encoder transfer-learning model
-├── prepare_data.py
-├── train_compare.py
-├── predict.py
-├── evaluate_results.py          # Evaluate saved CSVs without loading models
-├── run_baselines.py             # Fit references using existing shared splits
-└── outputs/
-    ├── shared/                  # One immutable set of splits and preprocessing
-    ├── models/ttm/              # TTM checkpoint and predictions
-    ├── models/chronos2/         # Chronos-2 checkpoint and predictions
-    └── comparison/              # Side-by-side metrics
+│       ├── common.py      # ModalityAdapters: feature row -> learned pseudo-series; scalar head
+│       ├── ttm.py         # TTM r2.1 backbone + head
+│       ├── chronos2.py    # Chronos-2 backbone + head
+│       └── moment.py      # MOMENT-1-large backbone + head, optional gated fusion
+├── prepare_data.py        # builds the shared split (+ re-runs encoder stages 07-09 at that cutoff)
+├── train_compare.py       # TTM, Chronos-2, MOMENT (or a subset via --models), baselines, comparison table
+├── run_baselines.py       # baselines only
+├── evaluate_results.py    # reports from saved prediction CSVs (never trains)
+├── predict.py             # one prediction per brand-week row with a saved checkpoint
+├── diagnose_dataset.py    # pre-training data sanity report (no model trained)
+├── diagnose_gated_fusion.py # synthetic check of the optional gated fusion (no data, ~2 min)
+├── build_labels.py        # LEGACY label-CSV exporter, no longer part of the pipeline
+└── outputs/               # shared/, models/, baselines/, comparison/ (bmi_raw/ and ablations/ nest here)
 ```
 
-## 1. Expected input data
-
-### Weekly feature data
-
-The transfer project consumes the **reduced** encoder output:
+## 1. Input: one joint `[y, x]` file
 
 ```text
-../brand_momentum_encoder/output/weekly/brand_week_features.parquet
+../brand_momentum_encoder/output/dataset/brand_week_dataset.parquet
+../brand_momentum_encoder/output/dataset/dataset_manifest.json
 ```
 
-PCA stays entirely in `brand_momentum_encoder` (`07_fit_feature_reducers.py` and `08_build_weekly_vectors.py`). The transfer code does not read unreduced embeddings, fit PCA, or project embedding blocks. It consumes the encoder's final feature table, including its brand/week calendar and reduced modality blocks.
+Written by the encoder's `09_build_supervised_dataset.py`. One row = one brand × Monday-start
+week, with columns in this order:
 
-The encoder currently reports 393 channels; the final count can be lower if a modality has too few training examples and its encoder-side reducer is omitted. `brand_id` and `week_start` are metadata, not model features. The encoder's reducer manifest records each fitted block and fit cutoff.
+```text
+[ brand_id, week_start, target_period | bmi, bmi_raw | x_1 ... x_n ]
+```
 
-The project does **not** use the encoder's old `target_gt_t_plus_1` label. BMI is the sole supervised target.
+The label and its input vector are saved **together**, so they cannot be mismatched by sorting,
+filtering or joining two files. `dataset_manifest.json` lists the exact `y_columns` and
+`x_columns`; the transfer code takes inputs from that list rather than inferring them, and refuses
+to start if a label column appears among the inputs. The encoder's old `target_gt_t_plus_1`
+Google-Trends label is removed from the inputs. The previous separate label CSV
+(`data/labels/bmi_labels.csv`, `build_labels.py`) is **legacy** and unused.
 
-### BMI labels
+`bmi` and `bmi_raw` are separate regression targets, selected with `--target`. In the current data
+they cover **different brand cohorts** (30 brands each; one brand and 155 rows in common), so they
+are two independent tasks, not two labels of the same samples.
 
-Create `data/labels/bmi_labels.csv` (or Parquet) with these required columns:
+## 2. Joint row cleaning, then the 70 : 10 : 20 split
 
-| Column | Meaning |
-|---|---|
-| `brand_id` | Same brand key as the weekly feature table |
-| `input_week_start` | Monday-start week for the end of the input history |
-| `bmi` | Numeric future BMI value associated with that input cutoff |
+Cleaning acts on whole rows (label and inputs together) **before** the table is split back into
+`X` and `y`. Rules are applied in order and counted in the terminal summary and
+`outputs/shared/split_manifest.json`:
 
-`target_period` is optional but recommended. It records the future period represented by the BMI label for auditing; split assignment remains based on `input_week_start` because the horizon can vary or be unknown. Each label must still be paired with its input cutoff. Duplicate `(brand_id, input_week_start)` labels are rejected.
+1. no finite label (for the split plan: in any of `columns.split_targets`);
+2. more than `data.max_missing_feature_fraction` (default 0.5) of the inputs are non-finite;
+3. an input listed in `data.require_finite_columns` (default `google_trends`) is non-finite, but
+   only if that column is part of the selected feature set (so `social_only` is unaffected).
 
-If the source uses different names, change the column names in `config/default.yaml`. If BMI is only available as a brand-level value with no input-week pairing, the labels need to be paired before this training pipeline can form valid examples.
+The split is chronological over the unique `week_start` dates of the cleaned rows: earliest 70 %
+of weeks train, next 10 % validation, last 20 % test, identical for every brand and both models.
+There is no random row split. `bmi` and `bmi_raw` share the same split dates (the union of dates
+having either label) so a single encoder PCA/scaler fit serves both.
 
-## 2. Shared 70:10:20 comparison split
+`prepare_data.py` computes the cutoff, then runs the encoder's `07_fit_feature_reducers.py
+--train-end <cutoff>`, `08_build_weekly_vectors.py` and `09_build_supervised_dataset.py`, and
+verifies that the PCA/scaler manifests were fitted through exactly that cutoff and never on
+validation/test weeks. It does not re-run the image/text encoders.
 
-The split is created **once** from the BMI labels by `prepare_data.py` and reused by both models. By default, that command also calls the encoder's existing PCA and vector-building scripts—not a transfer-side PCA implementation:
+Transfer-side preprocessing is limited to: training-sample median imputation and standardization;
+a fixed symmetric clip of the standardized inputs at `data.feature_clip_z` (default ±10, stored
+with the preprocessor so `predict.py` applies it identically); and training-only mean/std scaling
+of the target, inverted before any metric is reported.
 
-1. Calculate the chronological split and its training cutoff from the labels.
-2. Call `brand_momentum_encoder/07_fit_feature_reducers.py --train-end <shared-train-end>`.
-3. Call `brand_momentum_encoder/08_build_weekly_vectors.py` to refresh the final reduced feature table.
-4. Validate the encoder manifests' fit scope/cutoff, then create shared model arrays.
+## 3. How a feature row is fed to a time-series backbone
 
-The encoder config disables its all-weeks unlabeled PCA fallback. Sparse embedding blocks are omitted rather than fitted using validation/test weeks. The existing `brand_week_unreduced.parquet` must already be available; the preparation command does not rerun image/text encoders or raw-data ingestion.
+TTM and Chronos-2 expect `[batch, time, channels]`. A brand-week row is a flat vector, so:
 
-The date partition sorts unique `input_week_start` dates: earliest 70% train, next 10% validation, final 20% test. `target_period`, when supplied, is retained for auditing but does not change split assignment because its horizon can vary or be unknown. The same cutoffs apply to every brand and both models. Each sample uses the 52 consecutive reduced weekly vectors ending at its input cutoff; earlier history may be shared across a boundary, as in forward prediction.
+1. The 166 input columns are grouped by name into blocks (`search_trends`, `comments_bge`,
+   `images_clip`, `titles_bge`, `titles_clip`, `numeric_context`, `availability_quality`, plus
+   caption/tag blocks if present). CLIP and BGE coordinates stay in separate blocks.
+2. **Each block has its own adapter** (`Linear → GELU → Dropout → Linear`) that maps the block's
+   values to `latent_channels_per_block` series of `sequence_length` steps.
+   The "time" axis is **learned, not calendar time**.
+3. The pretrained backbone processes these series; a new scalar head regresses the label.
 
-The date boundaries, labelled sample IDs, feature order, scaler statistics, and split basis are saved under `outputs/shared/`. Encoder PCA/scaler manifests must match the shared training cutoff or preparation stops. Neither model independently resplits or refits preprocessing.
+| | TTM | Chronos-2 | MOMENT-1-large |
+|---|---|---|---|
+| Base | `ibm-granite/granite-timeseries-ttm-r2`, revision `52-16-ft-r2.1` | `autogluon/chronos-2` | `AutonLab/MOMENT-1-large` (T5 encoder, 24 blocks, d_model 1024) |
+| Pseudo-series length | 52 (the checkpoint's pretraining context) | 32 (multiple of its patch size 16) | 64 (8 patches of 8; MOMENT pretrained on 512) |
+| Channels | 1 per block (7 total) | 2 per block (14 total; one sample's series attend to each other) | 1 per block (7 total; MOMENT is channel-independent) |
+| Head input | pooled backbone states + inverse-scaled forecast | final contextual token + each series' loc and log-scale | patch-mean-pooled embedding per block + RevIN loc and log-scale |
+| Pretrained weights kept | all 70,972 (the model is channel-independent) | all 119.5 M | all 341.2 M |
 
-Transfer-side preprocessing is limited to:
+Honest caveat: the pretrained weights were learned on calendar time series, and a learned
+pseudo-series has no temporal structure. The backbone therefore acts as a pretrained feature mixer,
+and whether that initialisation helps is an empirical question. Two controls exist for exactly
+this: the baselines (§6) and `--from-scratch` (same architecture, random initialisation).
+Instance normalisation inside both backbones removes each series' offset and scale; the heads are
+given them back explicitly (forecast for TTM, loc/log-scale for Chronos-2).
 
-- Training-only median imputation and standardization of the encoder's already-reduced feature columns.
-- BMI: training-only mean/standard-deviation scaling; predictions are inverse-scaled before reporting.
-- Feature columns with no variation in the training data are retained but safely scaled.
-- Non-finite values, duplicate labels, missing context weeks, and empty train/validation/test splits produce explicit errors.
+### MOMENT-1-large: staged transfer learning
 
-## 3. Multimodal input handling
+MOMENT is a general-purpose time-series foundation model pretrained by masked reconstruction. Here it
+is used as an **encoder inside the gradient path**, not as a frozen feature extractor:
 
-The encoder's reduced channels are grouped by name into separate blocks:
+```text
+x [B, 166] -> per-block adapters -> pseudo-series [B, C=7, T=64]
+  -> MOMENT: RevIN -> 8-step patches -> patch embedding -> 24 T5 blocks -> [B, C, 8 patches, 1024]
+  -> mean over patches, + RevIN loc and log-scale          -> [B, C, 1026]   (one vector per block)
+  -> concat -> LayerNorm -> Linear(7182 -> 256) -> GELU -> Dropout(0.1) -> Linear(256 -> 1)
+```
 
-- BGE comment embeddings
-- CLIP image embeddings
-- BGE title embeddings
-- CLIP title embeddings
-- remaining numeric engagement/count inputs
-- availability, image–text alignment, and other quality indicators
+RevIN erases each series' offset and scale (the same reason Chronos-2 gets loc/log-scale), so they
+are handed back to the head. The final linear layer starts at zero so the model begins by predicting
+the training mean instead of a large arbitrary value.
 
-Each present block has its own learned adapter. The resulting low-width latent series are combined with the temporal backbone. CLIP and BGE coordinates remain separate as produced by the encoder; the transfer project does not average or compare those spaces directly.
+Training has **three stages**, configured under `models.moment.stages`. The weight decay (1e-4) and the
+Huber loss come from `training:`; early stopping is **per stage** (patience 5) and the best checkpoint
+so far is restored before the next stage starts, so a stage that does not help cannot make the model worse:
 
-Absent-modality and quality flags are retained. Empty/constant blocks are handled from the feature manifest rather than assumed to exist.
+| Stage | Trainable | Epochs (max) | Learning rate |
+|---|---|---:|---|
+| 1 `adapter_head` | adapters + head (1.9 M); backbone frozen | 15 | head 1e-3 |
+| 2 `top_blocks` | + top 4 encoder blocks and final norm (53.3 M) | 15 | backbone 1e-5, head 3e-4 |
+| 3 `full_finetune` | whole encoder except the unused token table (310 M) | 10 | backbone 2e-6, head 1e-4 |
+
+Set a stage's `epochs` to 0 to skip it. Stage 3 is the expensive one (about 5 minutes per epoch on Apple
+MPS for ~3,100 training rows; stage 1 about 2 minutes). Chronos-2 produced non-finite losses when fully
+unfrozen on MPS, and MOMENT ran finite through all three stages on both CPU and MPS in the verification
+runs, but the loop still stops with an explicit message on a non-finite loss or gradient.
+
+#### Optional: mask-aware gated fusion (`--fusion gated`)
+
+Many brand-weeks have no title, comment or image block. The optional fusion computes, per block,
+`alpha_m = softmax over PRESENT blocks of g_m([LN(h_m); mask_m])` and feeds
+`MLP([alpha_1 h_1; ...; alpha_M h_M; mask_1; ...; mask_M])` to the same final linear layer. The weighted
+vectors are **concatenated, not summed**, so modality-specific information is kept; absent blocks get
+exactly zero weight; the masks come from the raw availability flags (saved as `M` next to `X`); the gate
+starts uniform. `gate_type: sigmoid|none` and `append_masks` allow ablations, and the run prints and saves
+(`gate_summary.json`) the mean gate weight per modality when present and absent.
+
+**Verdict from controlled tests: do not expect a gain on this data.** With the real fusion code on a
+synthetic task, gating helps a lot only when an absent block carries random noise (test MSE 1.24 for
+concat vs 0.13 gated). In this pipeline an absent block is a *fixed constant* (standardised zeros), and in
+that realistic case plain concat was as good or better (0.102 vs 0.113 to 0.125). Even where gating
+helped, hard 0/1 masking matched the learned weights, so the benefit is neutralising absent blocks, not
+learned weighting. On the real data images are present in under 0.5 % of labelled brand-weeks, comments
+2 %, titles 20 %. It is therefore an **add-on, not the default**; run it as an ablation.
+Reproduce the synthetic study with `python diagnose_gated_fusion.py`.
 
 ### Leakage protection
 
-The encoder notes that most engagement snapshots were collected after publication. Therefore, the default configuration excludes the late-snapshot indicator, engagement-weight totals, likes, reported comments, shares, views, and impressions from model inputs. It also excludes engagement-weighted embedding summaries and the `comment_weighted_mean` block because their weights may use post-publication metrics. Those features can only be enabled after confirming their measurements/weights were available by the applicable input cutoff. Unweighted embedding summaries, post count, and availability/alignment features remain eligible.
+Engagement counts were mostly collected after publication, so the default config excludes the
+late-snapshot indicator, engagement-weight totals, likes, reported comments, shares, views,
+impressions, engagement-weighted embedding summaries and the duplicate `comment_weighted_mean`
+block (`data.exclude_feature_patterns`). Comments after the input week's Sunday are excluded by the
+encoder. Trends features are backward-looking only. The saved feature manifest lists the exact
+columns used; review it after any upstream change.
 
-The saved feature manifest lists the exact columns used. Review it before training, especially after changing the upstream encoder output.
-
-## 4. Model comparison
-
-### TTM branch
-
-- Base: `ibm-granite/granite-timeseries-ttm-r2`, revision `52-16-ft-r2.1`.
-- This r2.1 branch matches the encoder's 52-week context and provides a 16-step TTM representation.
-- Modality adapters produce a small set of latent weekly channels. The adapted series pass through the pretrained TTM.
-- TTM's backbone representations and forecast features feed a new scalar BMI regression head.
-- The input-channel adaptation may require newly initialized channel-dependent weights; the checkpoint loader reports mismatched weights. The shared pretrained mixer/temporal weights are retained where dimensions permit.
-
-### Chronos-2 branch
-
-- Base: `autogluon/chronos-2`.
-- Separate modality adapters produce compact latent weekly series.
-- The Chronos-2 encoder processes the latent series jointly as related variates; a learned pooling/regression head maps its contextual embeddings to one BMI value.
-- The custom head is necessary because the project target is one BMI scalar with a supplied label pairing, not an unspecified sequence of quantile forecasts.
-
-These are independent model directories and checkpoints. They share the exact same labelled samples, split boundaries, feature selection, and preprocessing artifacts.
-
-## 5. Training and model persistence
-
-From this directory, create the shared labelled dataset:
+## 4. Commands
 
 ```bash
-python prepare_data.py --config config/default.yaml
+cd ../brand_momentum_encoder && python run_all.py        # once; writes the joint dataset
+cd ../brand_momentum_transfer_learning
+
+python diagnose_dataset.py                                # optional: is there anything to learn?
+python prepare_data.py --config config/default.yaml       # shared rows + split (no training)
+python train_compare.py --config config/default.yaml      # TTM + Chronos-2 + MOMENT + baselines (TRAINS)
+python train_compare.py --models moment --skip-prepare    # add MOMENT to an existing run (reuses outputs/shared)
+python train_compare.py --target bmi_raw                  # second target -> outputs/bmi_raw/
+python evaluate_results.py --split test [--target bmi_raw]
 ```
 
-Train and compare both branches:
+Variants (each isolated under `outputs/[bmi_raw/]ablations/<name>/`):
+`--from-scratch` (random-init control), `--feature-set search_only|social_only`,
+`--fusion gated` (MOMENT only, `ablations/moment_gated_fusion`). `--models ttm chronos2 moment` selects a
+subset; the comparison table is merged by model name, so a subset run never deletes earlier rows.
 
-```bash
-python train_compare.py --config config/default.yaml
-```
+### Terminal output during training
 
-Training uses the validation set for early stopping/model selection. The test set is evaluated after restoring the best validation checkpoint. Metrics include MAE, RMSE, R², Pearson correlation, and Spearman correlation in the original BMI scale.
+Each model prints a header (device, sample counts, feature blocks, steps per epoch, parameter
+counts, learning rates, which epochs the backbone is frozen), then for every epoch:
 
-Each model directory stores:
+* a live per-iteration progress bar with the current loss, running average and gradient norm
+  (`training.progress_bar`), and optionally a plain line every N steps
+  (`training.log_every_n_batches` or `--log-every-n-batches N`);
+* one summary line: epoch, **phase** (`head-only` while the backbone is frozen, `fine-tune`
+  afterwards; for MOMENT the stage name `adapter_head` / `top_blocks` / `full_finetune`, announced with its trainable-parameter count), mean train loss, validation loss, validation MAE in original BMI units, R², learning
+  rates, seconds, and whether the checkpoint improved or `no improvement k/patience`.
+
+Early stopping, checkpoint restore, then validation/test metrics (MAE, RMSE, R², Spearman,
+precision, recall, F1) are printed. A non-finite loss or gradient stops training immediately with
+the epoch, step, phase and device, instead of silently producing NaNs.
+
+Example (illustrative values):
 
 ```text
-outputs/models/<model>/
-├── best/
-│   ├── model.safetensors
-│   ├── model_config.json
-│   ├── preprocessing.json
-│   ├── encoder_artifacts/
-│   └── training_summary.json
-├── validation_predictions.csv
-├── test_predictions.csv
-└── metrics.json
+[ttm] epoch  3/40 | head-only | train loss 0.3779  val loss 0.3910 | val MAE 3.31  R2 -0.012 | lr backbone 0.0e+00 head 1.0e-03 |  12.4s | no improvement 2/7
+[ttm] epoch  4/40 | fine-tune | train loss 0.3702  val loss 0.3851 | val MAE 3.29  R2 +0.004 | lr backbone 1.0e-05 head 1.0e-03 |  14.0s | best -> checkpoint saved
 ```
 
-`model.safetensors` includes the adapted pretrained model and learned regression layers. Metadata records the exact Hugging Face model/revision, feature order, block membership, input context, target scaler, encoder reducer manifest, and training configuration. The encoder's reducer/scaler artifacts are copied into each model checkpoint for reproducibility; PCA remains implemented and executed only by the encoder project. After training, complete model weights and backbone config are stored locally for reload. Training requires internet access on the first run unless the pretrained weights are already cached.
+## 5. Outputs
 
-`outputs/comparison/metrics.csv` is written only after both model runs complete.
-
-## 6. Prediction with a saved model
-
-After training, first build the reduced weekly table with the same saved encoder artifacts, then predict:
-
-```bash
-python predict.py \
-  --model-dir outputs/models/ttm/best \
-  --features ../brand_momentum_encoder/output/weekly/brand_week_features.parquet \
-  --output outputs/models/ttm/new_predictions.csv
+```text
+outputs/shared/                 train|validation|test.npz (X [N, F], y, y_raw, brand_id, week), split_manifest.json,
+                                feature_preprocessor.json, target_scaler.json
+outputs/models/<model>/best/    model.safetensors (MOMENT: ~1.4 GB), model_config.json, preprocessing.json,
+                                encoder_artifacts/, training_summary.json (per-epoch history)
+outputs/models/<model>/         {validation,test}_predictions.csv, *_evaluation.json, rankings, watchlists, metrics.json
+outputs/baselines/<name>/       same layout for training_mean and ridge
+outputs/comparison/             metrics.csv, {split}_evaluation.csv
 ```
 
-Replace `ttm` with `chronos2` to load the other model. The input must be the final reduced encoder table, and the encoder's saved PCA artifacts must match those copied under the selected checkpoint's `encoder_artifacts/`.
+Checkpoints from the earlier window-based design are incompatible (`predict.py` refuses them) and
+must be retrained.
+
+## 6. Baselines and evaluation
+
+`train_compare.py` also fits a training-mean predictor and Ridge on the same standardized rows
+(alpha chosen on validation MAE only). Any neural model must beat these on the held-out dates.
+`diagnose_dataset.py` additionally prints per-brand-mean and persistence errors on the real test
+dates and how strongly the label relates to the Trends inputs.
+
+Metrics: MAE, RMSE, bias, R², Pearson/Spearman, per-date rank correlation and rank error,
+binary "high momentum" precision/recall/F1/accuracy (threshold `reporting.high_momentum_threshold`,
+default the median of the split's actual BMI, a descriptive convention rather than a business
+rule), and per-date top-k precision/recall (`reporting.top_fraction`).
+
+`evaluate_results.py` only reads saved prediction CSVs; it never trains or loads weights, rejects
+tables with different samples, and writes `{split}_evaluation.json`, per-brand metrics, per-date
+ranking metrics, ranked predictions, error cases and a watchlist. Watchlist statuses describe
+changes in **predicted** BMI, not observed growth.
 
 ## 7. Configuration
 
-Edit `config/default.yaml` to set:
+`config/default.yaml` holds the dataset path, target and split targets, split ratios, row-cleaning
+rules, clip bound, leakage exclusions, training schedule (epochs, batch size, patience, freeze
+epochs, learning rates, device, logging), per-model `sequence_length`, `latent_channels_per_block`,
+`adapter_hidden_width`, `pretrained`, and `freeze_pretrained` (Chronos-2 ships frozen because full
+unfreezing produced non-finite losses on Apple MPS), and the reporting thresholds.
+`device: auto` picks CUDA, then Apple MPS, then CPU. MOMENT is installed with `pip install --no-deps momentfm` (see `requirements.txt`).
 
-- Feature and label locations/column names.
-- Context length and split ratios.
-- Leakage exclusion patterns.
-- Training epochs, batch size, early stopping, seed, and device.
-- Model IDs/revisions and adapter width.
-
-Both comparison models always use the same config-generated shared split. Use the same seed and training budget for a fair comparison. Model-specific learning rates can differ to accommodate their scale, and are recorded in metadata.
-
-## 8. Data sufficiency and interpretation
-
-The current 32-brand / 157-week encoder snapshot yields overlapping context windows, not thousands of independent observations. Actual labelled sample counts can be much smaller after requiring BMI labels, complete 52-week histories, and chronological split dates. Chronos-2 is comparatively large, so start with frozen-backbone adapter training and a conservative batch size; only increase fine-tuning if there are enough independent labelled dates.
-
-No classifier is trained. If BMI tiers are later required, derive them from the scalar predictions using the agreed thresholds as a separate reporting step. They are not used to replace the continuous BMI objective.
-
-## 9. Reproducibility notes
-
-- Do not use random row splitting.
-- Do not fit scalers/reducers on validation or test dates.
-- Do not use vectors from an encoder run whose reducer manifest reports `all_observed_weeks_unlabeled_fallback`; rerun encoder stages 07–08 with the shared cutoff instead.
-- Do not include post-cutoff engagement snapshots.
-- Keep a `target_period` where available to audit the future label association.
-- Preserve the generated shared split artifacts when comparing additional model variants.
-- Training, model downloads, and inference are intentionally not triggered by project creation.
-
-## 10. Evaluation and reporting additions
-
-The additions extend the existing encoder/transfer architecture. They do not define
-or recalculate BMI. They use the supplied scalar labels and assume higher BMI means
-stronger momentum. No training or model downloads occur on import.
-
-### Baselines and model comparison
-
-`train_compare.py` now also evaluates a training-mean predictor and Ridge regression
-when `baselines.enabled` is true. Both use the exact saved shared samples. Ridge
-uses each channel's last value, history mean, and last-minus-first change. Its
-additional scaler is fitted on training windows only. Alpha is selected using
-validation MAE; test labels never choose hyperparameters. Coefficients, scaling,
-and selection scores are saved under `outputs/baselines/ridge/model.json`.
-
-To fit only these small references later, after shared splits exist:
-
-```bash
-python run_baselines.py --config config/default.yaml
-```
-
-This command **fits baseline models**. It does not train TTM/Chronos-2 or download
-weights. No persistence baseline is fabricated: the current input contract does
-not supply an observed current BMI with its availability date.
-
-### Offline reports from saved predictions
-
-The following command only reads saved prediction CSVs and generates reports:
-
-```bash
-python evaluate_results.py --split test
-python evaluate_results.py --split validation
-```
-
-It discovers neural and baseline predictions, rejects comparisons with different
-sample IDs/target dates/actual outcomes, and writes
-`outputs/comparison/{split}_evaluation.csv`. It never prepares data, fits a model,
-loads a checkpoint, or downloads weights. If predictions do not exist, it stops
-with an explicit error.
-
-For each model and split, reports include:
-
-- `{split}_evaluation.json`: MAE, RMSE, bias, R-squared, correlations, and ranking metrics.
-- `{split}_per_brand_metrics.csv`: errors and correlations for each brand.
-- `{split}_ranking_metrics.csv`: Spearman correlation and rank error for each input date.
-- `{split}_ranked_predictions.csv`: predictions, actual outcomes, and portfolio ranks.
-- `{split}_error_cases.csv`: up to 20 largest absolute errors for case analysis.
-- `{split}_watchlist.csv`: the latest snapshot, previous predicted score/rank, changes,
-  and suggested review actions.
-
-`mean_date_spearman` is the unweighted mean of valid within-date rank correlations,
-not a correlation pooled across different dates. `ranked_date_count` states how
-many dates have defined correlations. Constant predictions, constant outcomes,
-and single-brand dates have undefined correlations (JSON `null`). Ties receive
-average ranks. Every input date must have one common target period when supplied.
-
-Watchlist statuses describe changes in **predicted BMI scores**, not observed
-growth, forecast accuracy, sales, or causal business impact. A change larger than
-`reporting.change_threshold` is gaining traction, a change below the negative
-threshold is losing momentum, and the deadband is stable. The default threshold
-is zero BMI units; set an agreed materiality threshold before presenting results.
-These statuses do not apply Assignment 4's absolute-score classification thresholds.
-Missing prior predictions produce `Insufficient history`. Rank improvements are
-omitted when portfolio membership changes. Different known forecast horizons are
-reported separately; unknown horizons remain explicitly blank.
-
-Watchlists can also be exported during checkpoint inference:
-
-```bash
-python predict.py --model-dir outputs/models/ttm/best \
-  --features ../brand_momentum_encoder/output/weekly/brand_week_features.parquet \
-  --output outputs/models/ttm/new_predictions.csv \
-  --watchlist-output outputs/models/ttm/portfolio_watchlist.csv
-```
-
-### Feature ablations for a later training run
-
-```bash
-python train_compare.py --feature-set multimodal
-python train_compare.py --feature-set search_only
-python train_compare.py --feature-set social_only
-```
-
-These commands **run training**. They are provided for the eventual experiment,
-not required to test the new code. Outputs are isolated under
-`outputs/ablations/<feature-set>/`. The same labels, split algorithm, context, and
-leakage exclusions apply to all three. Search inputs are `google_trends`, `gt_*`,
-and `trends_available*`; remaining eligible encoder channels are social inputs.
-A search-only run fails explicitly if the feature table has no search channels.
-For offline reports on an ablation, pass
-`--output-root outputs/ablations/search_only` to `evaluate_results.py`.
-
-### Correctness fixes and local verification
-
-Single-channel modality adapters skip LayerNorm because normalizing one scalar
-erases its input signal. Existing one-channel TTM checkpoints from the old
-architecture are incompatible and must be retrained. Wider adapters retain their
-normalization. Validation loss is now weighted by sample count, so a short final
-batch cannot disproportionately affect early stopping.
-
-Tests run on small fixtures without training pretrained models or accessing the Hub:
+## 8. Tests
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-They cover signal/gradient flow, adapter reload, ranking cohorts, watchlist changes,
-comparison alignment, ablation selection, strict JSON, and the offline report CLI.
-Actual TTM/Chronos-2 forward passes, full checkpoint reloads, model fitting, and
-experiment quality still require a later run in the model dependency environment.
+They run on synthetic fixtures with a tiny stand-in backbone: row construction and label/input
+alignment, cleaning, chronological splitting, train-only scaling, adapters, the training loop and
+its terminal output, the non-finite-loss guard, baselines, metrics, rankings and the offline report
+CLI. Real backbone forward/backward/reload and any model fitting need the model environment
+(`pip install -r requirements.txt`).

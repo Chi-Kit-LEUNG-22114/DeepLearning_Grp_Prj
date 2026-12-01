@@ -1,0 +1,31 @@
+brand_id,input_week_start,split_date,target_period,bmi_predicted,target,model,predicted_rank,portfolio_size,horizon_days,previous_input_week_start,previous_bmi_predicted,predicted_score_change,previous_rank,rank_improvement,rank_change_comparable,momentum_status,watchlist_action
+polaroid,2026-11-02,2026-11-02,2026-11-09,103.20296479699032,bmi,ttm,1.0,30,7,2026-10-26,102.70652455372196,0.4964402432683528,5.0,4.0,True,Gaining traction,Review for feature or promotion
+theragun,2026-11-02,2026-11-02,2026-11-09,103.09636589563794,bmi,ttm,2.0,30,7,2026-10-26,104.02520425746856,-0.9288383618306142,2.0,0.0,True,Losing momentum,Investigate seasonality and competitive context
+focal,2026-11-02,2026-11-02,2026-11-09,102.87157970925554,bmi,ttm,3.0,30,7,2026-10-26,103.09675224317272,-0.22517253391717418,3.0,0.0,True,Losing momentum,Investigate seasonality and competitive context
+aquazzura,2026-11-02,2026-11-02,2026-11-09,102.65654530908478,bmi,ttm,4.0,30,7,2026-10-26,101.51707963213434,1.1394656769504365,9.0,5.0,True,Gaining traction,Review for feature or promotion
+taittinger,2026-11-02,2026-11-02,2026-11-09,102.30133891738052,bmi,ttm,5.0,30,7,2026-10-26,103.03145746742874,-0.7301185500482177,4.0,-1.0,True,Losing momentum,Investigate seasonality and competitive context
+steelseries,2026-11-02,2026-11-02,2026-11-09,102.28887878389092,bmi,ttm,6.0,30,7,2026-10-26,102.47980748065142,-0.19092869676049418,6.0,0.0,True,Losing momentum,Investigate seasonality and competitive context
+sttoke,2026-11-02,2026-11-02,2026-11-09,102.21761179008725,bmi,ttm,7.0,30,7,2026-10-26,98.79672086036932,3.4208909297179275,29.0,22.0,True,Gaining traction,Review for feature or promotion
+lomography,2026-11-02,2026-11-02,2026-11-09,101.81292108706349,bmi,ttm,8.0,30,7,2026-10-26,105.06403252870577,-3.25111144164228,1.0,-7.0,True,Losing momentum,Investigate seasonality and competitive context
+sharge,2026-11-02,2026-11-02,2026-11-09,101.54605535684868,bmi,ttm,9.0,30,7,2026-10-26,102.050069373376,-0.5040140165273215,7.0,-2.0,True,Losing momentum,Investigate seasonality and competitive context
+hennessy,2026-11-02,2026-11-02,2026-11-09,101.3032944790584,bmi,ttm,10.0,30,7,2026-10-26,100.14589457507296,1.1573999039854357,11.0,1.0,True,Gaining traction,Review for feature or promotion
+master_dynamic,2026-11-02,2026-11-02,2026-11-09,101.21937332701198,bmi,ttm,11.0,30,7,2026-10-26,101.69264956771146,-0.4732762406994766,8.0,-3.0,True,Losing momentum,Investigate seasonality and competitive context
+stern_pinball,2026-11-02,2026-11-02,2026-11-09,100.19567356148632,bmi,ttm,12.0,30,7,2026-10-26,100.43883833839266,-0.2431647769063403,10.0,-2.0,True,Losing momentum,Investigate seasonality and competitive context
+gingko_design,2026-11-02,2026-11-02,2026-11-09,100.144541954483,bmi,ttm,13.0,30,7,2026-10-26,99.85846894381172,0.2860730106712879,16.5,3.5,True,Gaining traction,Review for feature or promotion
+dji,2026-11-02,2026-11-02,2026-11-09,99.9388635257725,bmi,ttm,14.0,30,7,2026-10-26,99.598936753576,0.339926772196506,27.0,13.0,True,Gaining traction,Review for feature or promotion
+riedel,2026-11-02,2026-11-02,2026-11-09,99.9109130687011,bmi,ttm,15.0,30,7,2026-10-26,99.90046300612458,0.010450062576524033,14.0,-1.0,True,Gaining traction,Review for feature or promotion
+spyra,2026-11-02,2026-11-02,2026-11-09,99.87577910044006,bmi,ttm,16.0,30,7,2026-10-26,97.86768711220834,2.008091988231712,30.0,14.0,True,Gaining traction,Review for feature or promotion
+buben_zorweg,2026-11-02,2026-11-02,2026-11-09,99.85846894381172,bmi,ttm,18.5,30,7,2026-10-26,99.85846894381172,0.0,16.5,-2.0,True,Stable,Monitor
+de_le_cuona,2026-11-02,2026-11-02,2026-11-09,99.85846894381172,bmi,ttm,18.5,30,7,2026-10-26,99.85846894381172,0.0,16.5,-2.0,True,Stable,Monitor
+elie_bleu,2026-11-02,2026-11-02,2026-11-09,99.85846894381172,bmi,ttm,18.5,30,7,2026-10-26,99.98036018690895,-0.12189124309723809,13.0,-5.5,True,Losing momentum,Investigate seasonality and competitive context
+sudio,2026-11-02,2026-11-02,2026-11-09,99.85846894381172,bmi,ttm,18.5,30,7,2026-10-26,99.85846894381172,0.0,16.5,-2.0,True,Stable,Monitor
+zenlet,2026-11-02,2026-11-02,2026-11-09,99.82204198778778,bmi,ttm,21.0,30,7,2026-10-26,99.82174601494066,0.00029597284712679084,19.0,-2.0,True,Gaining traction,Review for feature or promotion
+poj_studio,2026-11-02,2026-11-02,2026-11-09,99.81513087713972,bmi,ttm,22.0,30,7,2026-10-26,99.81475057160382,0.0003803055358986285,21.0,-1.0,True,Gaining traction,Review for feature or promotion
+olympia_le_tan,2026-11-02,2026-11-02,2026-11-09,99.81127846460676,bmi,ttm,23.0,30,7,2026-10-26,99.75752994874532,0.053748515861443025,25.0,2.0,True,Gaining traction,Review for feature or promotion
+glas_italia,2026-11-02,2026-11-02,2026-11-09,99.81038063208128,bmi,ttm,24.0,30,7,2026-10-26,99.78808969835228,0.022290933728996265,24.0,0.0,True,Gaining traction,Review for feature or promotion
+society_limonta,2026-11-02,2026-11-02,2026-11-09,99.80901858682402,bmi,ttm,25.0,30,7,2026-10-26,99.8145879482252,-0.005569361401171591,22.0,-3.0,True,Losing momentum,Investigate seasonality and competitive context
+matador,2026-11-02,2026-11-02,2026-11-09,99.80546755089776,bmi,ttm,26.0,30,7,2026-10-26,99.9909372591101,-0.185469708212338,12.0,-14.0,True,Losing momentum,Investigate seasonality and competitive context
+l_atelier_du_vin,2026-11-02,2026-11-02,2026-11-09,99.80478489012155,bmi,ttm,27.0,30,7,2026-10-26,99.80402959771078,0.0007552924107727677,23.0,-4.0,True,Gaining traction,Review for feature or promotion
+laguiole_en_aubrac,2026-11-02,2026-11-02,2026-11-09,99.72830607658352,bmi,ttm,28.0,30,7,2026-10-26,99.74951727958096,-0.021211202997434953,26.0,-2.0,True,Losing momentum,Investigate seasonality and competitive context
+suck_uk,2026-11-02,2026-11-02,2026-11-09,98.11118017814604,bmi,ttm,29.0,30,7,2026-10-26,99.81890291406768,-1.7077227359216351,20.0,-9.0,True,Losing momentum,Investigate seasonality and competitive context
+mdf_italia,2026-11-02,2026-11-02,2026-11-09,96.29324091531008,bmi,ttm,30.0,30,7,2026-10-26,99.46781193204534,-3.174571016735257,28.0,-2.0,True,Losing momentum,Investigate seasonality and competitive context

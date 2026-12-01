@@ -1,0 +1,76 @@
+{
+  "validation": {
+    "search_trends": {
+      "presence_rate": 1.0,
+      "mean_weight_when_present": 0.9994868040084839,
+      "mean_weight_when_absent": null
+    },
+    "comments_bge": {
+      "presence_rate": 0.022916666666666665,
+      "mean_weight_when_present": 0.001405497663654387,
+      "mean_weight_when_absent": 0.0
+    },
+    "images_clip": {
+      "presence_rate": 0.0020833333333333333,
+      "mean_weight_when_present": 2.30880959861679e-05,
+      "mean_weight_when_absent": 0.0
+    },
+    "titles_bge": {
+      "presence_rate": 0.20833333333333334,
+      "mean_weight_when_present": 1.4370086319104303e-05,
+      "mean_weight_when_absent": 0.0
+    },
+    "titles_clip": {
+      "presence_rate": 0.20833333333333334,
+      "mean_weight_when_present": 4.2436829971848056e-05,
+      "mean_weight_when_absent": 0.0
+    },
+    "numeric_context": {
+      "presence_rate": 0.20833333333333334,
+      "mean_weight_when_present": 0.0012350685428828,
+      "mean_weight_when_absent": 0.0
+    },
+    "availability_quality": {
+      "presence_rate": 1.0,
+      "mean_weight_when_present": 0.0002117798721883446,
+      "mean_weight_when_absent": null
+    }
+  },
+  "test": {
+    "search_trends": {
+      "presence_rate": 1.0,
+      "mean_weight_when_present": 0.9991852045059204,
+      "mean_weight_when_absent": null
+    },
+    "comments_bge": {
+      "presence_rate": 0.0989247311827957,
+      "mean_weight_when_present": 0.0015647668624296784,
+      "mean_weight_when_absent": 0.0
+    },
+    "images_clip": {
+      "presence_rate": 0.0032258064516129032,
+      "mean_weight_when_present": 7.525309683842352e-06,
+      "mean_weight_when_absent": 0.0
+    },
+    "titles_bge": {
+      "presence_rate": 0.26129032258064516,
+      "mean_weight_when_present": 1.808665183489211e-05,
+      "mean_weight_when_absent": 0.0
+    },
+    "titles_clip": {
+      "presence_rate": 0.26129032258064516,
+      "mean_weight_when_present": 5.8447374613024294e-05,
+      "mean_weight_when_absent": 0.0
+    },
+    "numeric_context": {
+      "presence_rate": 0.26129032258064516,
+      "mean_weight_when_present": 0.0015371255576610565,
+      "mean_weight_when_absent": 0.0
+    },
+    "availability_quality": {
+      "presence_rate": 1.0,
+      "mean_weight_when_present": 0.00023834772582631558,
+      "mean_weight_when_absent": null
+    }
+  }
+}

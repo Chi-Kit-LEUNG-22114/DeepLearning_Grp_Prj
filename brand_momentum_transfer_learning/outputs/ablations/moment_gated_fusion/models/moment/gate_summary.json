@@ -1,0 +1,76 @@
+{
+  "validation": {
+    "search_trends": {
+      "presence_rate": 1.0,
+      "mean_weight_when_present": 0.7430254817008972,
+      "mean_weight_when_absent": null
+    },
+    "comments_bge": {
+      "presence_rate": 0.04583333333333333,
+      "mean_weight_when_present": 0.1609756052494049,
+      "mean_weight_when_absent": 0.0
+    },
+    "images_clip": {
+      "presence_rate": 0.0,
+      "mean_weight_when_present": null,
+      "mean_weight_when_absent": 0.0
+    },
+    "titles_bge": {
+      "presence_rate": 0.18541666666666667,
+      "mean_weight_when_present": 0.07992754876613617,
+      "mean_weight_when_absent": 0.0
+    },
+    "titles_clip": {
+      "presence_rate": 0.18541666666666667,
+      "mean_weight_when_present": 0.26791560649871826,
+      "mean_weight_when_absent": 0.0
+    },
+    "numeric_context": {
+      "presence_rate": 0.18541666666666667,
+      "mean_weight_when_present": 0.0001191508854390122,
+      "mean_weight_when_absent": 0.0
+    },
+    "availability_quality": {
+      "presence_rate": 1.0,
+      "mean_weight_when_present": 0.1850784569978714,
+      "mean_weight_when_absent": null
+    }
+  },
+  "test": {
+    "search_trends": {
+      "presence_rate": 1.0,
+      "mean_weight_when_present": 0.7313106656074524,
+      "mean_weight_when_absent": null
+    },
+    "comments_bge": {
+      "presence_rate": 0.047311827956989246,
+      "mean_weight_when_present": 0.1598021239042282,
+      "mean_weight_when_absent": 0.0
+    },
+    "images_clip": {
+      "presence_rate": 0.01935483870967742,
+      "mean_weight_when_present": 0.19160659611225128,
+      "mean_weight_when_absent": 0.0
+    },
+    "titles_bge": {
+      "presence_rate": 0.2064516129032258,
+      "mean_weight_when_present": 0.07929644733667374,
+      "mean_weight_when_absent": 0.0
+    },
+    "titles_clip": {
+      "presence_rate": 0.2064516129032258,
+      "mean_weight_when_present": 0.2783743143081665,
+      "mean_weight_when_absent": 0.0
+    },
+    "numeric_context": {
+      "presence_rate": 0.2064516129032258,
+      "mean_weight_when_present": 0.00011068836465710774,
+      "mean_weight_when_absent": 0.0
+    },
+    "availability_quality": {
+      "presence_rate": 1.0,
+      "mean_weight_when_present": 0.18355579674243927,
+      "mean_weight_when_absent": null
+    }
+  }
+}

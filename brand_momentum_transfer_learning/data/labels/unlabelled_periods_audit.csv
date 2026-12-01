@@ -1,0 +1,37 @@
+brand_id,brand_name,input_week_start,week_end,google_trends_available,bmi_available,bmi_raw_available,skip_reason
+aesop,AESOP,2026-11-23,2026-11-29,0,0,0,no_finite_bmi_target
+aquazzura,AQUAZZURA,2026-11-09,2026-11-15,1,0,0,no_finite_bmi_target
+baccarat,BACCARAT,2026-11-16,2026-11-22,0,0,0,no_finite_bmi_target
+christofle,CHRISTOFLE,2026-11-09,2026-11-15,1,0,0,no_finite_bmi_target
+christofle,CHRISTOFLE,2026-11-16,2026-11-22,0,0,0,no_finite_bmi_target
+de_le_cuona,DE LE CUONA,2023-11-20,2023-11-26,0,0,0,no_finite_bmi_target
+dji,DJI,2026-11-09,2026-11-15,1,0,0,no_finite_bmi_target
+dji,DJI,2026-11-16,2026-11-22,0,0,0,no_finite_bmi_target
+fortnum_mason,FORTNUM & MASON,2026-11-09,2026-11-15,1,0,0,no_finite_bmi_target
+fortnum_mason,FORTNUM & MASON,2026-11-16,2026-11-22,0,0,0,no_finite_bmi_target
+jellycat,JELLYCAT,2026-11-16,2026-11-22,0,0,0,no_finite_bmi_target
+jo_malone_london,JO MALONE LONDON,2026-11-09,2026-11-15,1,0,0,no_finite_bmi_target
+lego,LEGO,2026-11-09,2026-11-15,1,0,0,no_finite_bmi_target
+lego,LEGO,2026-11-16,2026-11-22,0,0,0,no_finite_bmi_target
+lomography,LOMOGRAPHY,2026-11-16,2026-11-22,0,0,0,no_finite_bmi_target
+maison_francis_kurkdjian,MAISON FRANCIS KURKDJIAN,2026-11-09,2026-11-15,1,0,0,no_finite_bmi_target
+maison_francis_kurkdjian,MAISON FRANCIS KURKDJIAN,2026-11-16,2026-11-22,0,0,0,no_finite_bmi_target
+maison_margiela,MAISON MARGIELA,2026-11-09,2026-11-15,1,0,0,no_finite_bmi_target
+moet_chandon,MOËT & CHANDON,2026-11-16,2026-11-22,0,0,0,no_finite_bmi_target
+sharge,SHARGE,2026-11-09,2026-11-15,1,0,0,no_finite_bmi_target
+society_limonta,SOCIETY LIMONTA,2023-11-20,2023-11-26,0,0,0,no_finite_bmi_target
+society_limonta,SOCIETY LIMONTA,2024-02-19,2024-02-25,0,0,0,no_finite_bmi_target
+stern_pinball,STERN PINBALL,2026-11-09,2026-11-15,1,0,0,no_finite_bmi_target
+stern_pinball,STERN PINBALL,2026-11-16,2026-11-22,0,0,0,no_finite_bmi_target
+sudio,SUDIO,2024-01-22,2024-01-28,0,0,0,no_finite_bmi_target
+sudio,SUDIO,2024-02-05,2024-02-11,0,0,0,no_finite_bmi_target
+teenage_engineering,TEENAGE ENGINEERING,2026-11-16,2026-11-22,0,0,0,no_finite_bmi_target
+teenage_engineering,TEENAGE ENGINEERING,2026-11-23,2026-11-29,0,0,0,no_finite_bmi_target
+theragun,THERAGUN,2026-11-09,2026-11-15,1,0,0,no_finite_bmi_target
+tom_ford,TOM FORD,2026-11-09,2026-11-15,1,0,0,no_finite_bmi_target
+yves_delorme,YVES DELORME,2026-11-16,2026-11-22,0,0,0,no_finite_bmi_target
+yves_delorme,YVES DELORME,2026-11-23,2026-11-29,0,0,0,no_finite_bmi_target
+zenlet,ZENLET,2024-01-01,2024-01-07,0,0,0,no_finite_bmi_target
+zenlet,ZENLET,2024-01-29,2024-02-04,0,0,0,no_finite_bmi_target
+zenlet,ZENLET,2024-02-19,2024-02-25,0,0,0,no_finite_bmi_target
+zenlet,ZENLET,2026-11-09,2026-11-15,1,0,0,no_finite_bmi_target

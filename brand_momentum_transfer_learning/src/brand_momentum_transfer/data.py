@@ -49,6 +49,12 @@ def _feature_group(name: str) -> str:
         return "titles_bge"
     if name.startswith("title_clip__"):
         return "titles_clip"
+    if name.startswith("caption_bge__"):
+        return "captions_bge"
+    if name.startswith("caption_clip__"):
+        return "captions_clip"
+    if name.startswith("tags_bge__"):
+        return "tags_bge"
     if name.startswith((
         "image_posts_available",
         "title_posts_available",
@@ -60,6 +66,53 @@ def _feature_group(name: str) -> str:
     )):
         return "availability_quality"
     return "numeric_context"
+
+
+# Which RAW availability flag says "this brand-week has this modality". None = always present.
+# Used only by the optional gated-fusion model; the flags are read before standardization.
+DEFAULT_MODALITY_MASK_COLUMNS: dict[str, str | None] = {
+    "search_trends": "trends_available",
+    "comments_bge": "comment_posts_available",
+    "images_clip": "image_posts_available",
+    "titles_bge": "title_posts_available",
+    "titles_clip": "title_posts_available",
+    "captions_bge": "caption_posts_available",
+    "captions_clip": "caption_posts_available",
+    "tags_bge": "tag_posts_available",
+    "numeric_context": "social_data_available",
+    "availability_quality": None,
+}
+
+
+def modality_masks(
+    frame: pd.DataFrame, group_names: list[str], mask_columns: dict[str, str | None]
+) -> np.ndarray:
+    """``[N, n_groups]`` float32 availability (1 = present) from raw availability flags."""
+    masks = np.ones((len(frame), len(group_names)), dtype=np.float32)
+    for index, name in enumerate(group_names):
+        column = mask_columns.get(name)
+        if column is None:
+            continue
+        if column not in frame.columns:
+            raise ValueError(
+                f"Modality mask column {column!r} for block {name!r} is not in the table; "
+                "set data.modality_mask_columns or rebuild the dataset."
+            )
+        values = np.asarray(frame[column], dtype=np.float64)
+        masks[:, index] = (np.isfinite(values) & (values > 0.5)).astype(np.float32)
+    return masks
+
+
+def _resolve_mask_columns(
+    group_names: list[str], data_cfg: dict[str, Any], available: set[str]
+) -> dict[str, str | None]:
+    merged = {**DEFAULT_MODALITY_MASK_COLUMNS, **(data_cfg.get("modality_mask_columns") or {})}
+    resolved: dict[str, str | None] = {}
+    for name in group_names:
+        column = merged.get(name)
+        # A block whose availability flag does not exist in this dataset is treated as always present.
+        resolved[name] = column if column in available else None
+    return resolved
 
 
 def select_feature_set(feature_names: list[str], feature_set: str) -> list[str]:
@@ -74,23 +127,6 @@ def select_feature_set(feature_names: list[str], feature_set: str) -> list[str]:
     if not selected:
         raise ValueError(f"No eligible input columns for feature set {feature_set!r}.")
     return selected
-
-
-def _feature_columns(
-    features: pd.DataFrame,
-    metadata: set[str],
-    exclude_patterns: list[str],
-) -> list[str]:
-    patterns = [re.compile(pattern, flags=re.IGNORECASE) for pattern in exclude_patterns]
-    cols = [
-        name for name in features.columns
-        if name not in metadata
-        and pd.api.types.is_numeric_dtype(features[name])
-        and not any(pattern.search(name) for pattern in patterns)
-    ]
-    if not cols:
-        raise ValueError("No numeric feature columns remain after applying exclusions.")
-    return cols
 
 
 def _date_splits(dates: list[pd.Timestamp], train: float, validation: float, test: float):
@@ -128,6 +164,12 @@ def _date_splits(dates: list[pd.Timestamp], train: float, validation: float, tes
 
 
 def _load_labels(config: dict[str, Any], project_root: Path):
+    """LEGACY: loader for a separate label CSV (build_labels.py).
+
+    Not used by the pipeline any more: labels now travel inside the encoder's joint
+    [y, x] dataset (see load_dataset). Kept only so build_labels.py and its test keep
+    working as an audit utility.
+    """
     columns = config["columns"]
     label_path = (project_root / config["paths"]["labels"]).resolve()
     labels = _read_table(label_path)
@@ -138,14 +180,39 @@ def _load_labels(config: dict[str, Any], project_root: Path):
     required = {brand_col, input_week_col, target_col}
     if not required.issubset(labels.columns):
         raise ValueError(
-            f"BMI label table must contain {sorted(required)}. See README.md for its schema."
+            f"BMI label table must contain {sorted(required)}; found {sorted(labels.columns)}. "
+            "Run build_labels.py to export bmi/bmi_raw from the embedding JSON, "
+            "or see README.md for the label schema."
         )
     labels[input_week_col] = _as_dates(labels[input_week_col], input_week_col)
     labels[brand_col] = labels[brand_col].astype(str)
     labels[target_col] = pd.to_numeric(labels[target_col], errors="coerce")
-    labels = labels.loc[np.isfinite(labels[target_col])].copy()
+    # Split dates are shared across targets: use the union of input weeks where
+    # any configured target is finite. This keeps one chronological cutoff (and
+    # one encoder PCA/scaler fit) for bmi and bmi_raw. Windows are still formed
+    # only for rows whose selected target is finite.
+    split_targets = list(columns.get("split_targets") or [target_col])
+    if target_col not in split_targets:
+        split_targets.append(target_col)
+    split_targets = [name for name in split_targets if name in labels.columns]
+    for name in split_targets:
+        labels[name] = pd.to_numeric(labels[name], errors="coerce")
+        availability_col = f"{name}_available"
+        if availability_col in labels.columns:
+            available = pd.to_numeric(
+                labels[availability_col], errors="coerce"
+            ).fillna(0) > 0
+            labels.loc[~available, name] = np.nan
+    any_finite = np.zeros(len(labels), dtype=bool)
+    for name in split_targets:
+        any_finite |= np.isfinite(labels[name].to_numpy())
+    labels = labels.loc[any_finite].copy()
     if labels.empty:
         raise ValueError("No finite numeric BMI labels were found.")
+    if not np.isfinite(labels[target_col]).any():
+        raise ValueError(
+            f"Label table has no finite values for the selected target {target_col!r}."
+        )
     if labels.duplicated([brand_col, input_week_col]).any():
         raise ValueError("BMI labels must be unique by brand_id and input_week_start.")
 
@@ -169,17 +236,126 @@ def _load_labels(config: dict[str, Any], project_root: Path):
     return labels, label_path, brand_col, input_week_col, target_col, target_period_col
 
 
+def load_dataset(config: dict[str, Any], project_root: Path):
+    """Load the encoder's joint [y, x] table and its manifest.
+
+    The label and the input vector of a sample live on the same row of one file,
+    so rows can be cleaned jointly and the X/y split can never be misaligned.
+    """
+    path = (project_root / config["paths"]["dataset"]).resolve()
+    manifest_path = path.with_name("dataset_manifest.json")
+    if not path.is_file() or not manifest_path.is_file():
+        raise FileNotFoundError(
+            f"Joint [y, x] dataset not found at {path} (or its dataset_manifest.json). "
+            "Run the encoder first: `cd ../brand_momentum_encoder && python run_all.py`."
+        )
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    columns = config["columns"]
+    brand_col, week_col, target_col = columns["brand_id"], columns["week_start"], columns["target"]
+    frame = _read_table(path)
+    needed = {brand_col, week_col, *manifest["y_columns"], *manifest["x_columns"]}
+    absent = sorted(needed - set(frame.columns))
+    if absent:
+        raise ValueError(f"Dataset is missing columns listed in its manifest: {absent[:10]}")
+    if target_col not in manifest["y_columns"]:
+        raise ValueError(
+            f"Target {target_col!r} is not a y column of the dataset ({manifest['y_columns']})."
+        )
+    overlap = set(manifest["x_columns"]) & set(manifest["y_columns"])
+    if overlap:
+        raise ValueError(f"Label columns are listed among the inputs: {sorted(overlap)}")
+    frame[week_col] = _as_dates(frame[week_col], week_col)
+    frame[brand_col] = frame[brand_col].astype(str)
+    if frame.duplicated([brand_col, week_col]).any():
+        raise ValueError("Dataset has duplicate brand/week rows.")
+    period_col = columns.get("target_period")
+    if period_col and period_col in frame.columns:
+        frame[period_col] = pd.to_datetime(frame[period_col], errors="coerce")
+    return frame, manifest, path
+
+
+def _select_features(manifest: dict[str, Any], data_cfg: dict[str, Any], frame: pd.DataFrame) -> list[str]:
+    """Input columns come from the dataset manifest, never inferred from the table."""
+    patterns = [re.compile(p, flags=re.IGNORECASE) for p in data_cfg.get("exclude_feature_patterns", [])]
+    names = [
+        name for name in manifest["x_columns"]
+        if pd.api.types.is_numeric_dtype(frame[name]) and not any(p.search(name) for p in patterns)
+    ]
+    if not names:
+        raise ValueError("No numeric feature columns remain after applying exclusions.")
+    return select_feature_set(names, data_cfg.get("feature_set", "multimodal"))
+
+
+def clean_rows(
+    frame: pd.DataFrame,
+    feature_names: list[str],
+    label_columns: list[str],
+    data_cfg: dict[str, Any],
+) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Drop unusable rows jointly (label and inputs together) and report why.
+
+    Rules, applied in order and counted separately:
+      1. no finite label in any of ``label_columns``;
+      2. more than ``data.max_missing_feature_fraction`` of the inputs are non-finite;
+      3. a column in ``data.require_finite_columns`` that is part of the selected
+         inputs (default: google_trends) is non-finite.
+    """
+    values = frame[feature_names].to_numpy(dtype=np.float64)
+    nonfinite = ~np.isfinite(values)
+    has_label = np.zeros(len(frame), dtype=bool)
+    for name in label_columns:
+        has_label |= np.isfinite(frame[name].to_numpy(dtype=np.float64))
+    max_fraction = float(data_cfg.get("max_missing_feature_fraction", 0.5))
+    too_sparse = nonfinite.mean(axis=1) > max_fraction
+    required = [c for c in data_cfg.get("require_finite_columns", ["google_trends"]) if c in feature_names]
+    missing_required = np.zeros(len(frame), dtype=bool)
+    for name in required:
+        missing_required |= nonfinite[:, feature_names.index(name)]
+
+    keep = has_label.copy()
+    report = {"input_rows": int(len(frame)), "dropped_no_finite_label": int((~has_label).sum())}
+    after_label = keep.copy()
+    keep &= ~too_sparse
+    report["dropped_too_many_missing_features"] = int((after_label & too_sparse).sum())
+    after_sparse = keep.copy()
+    keep &= ~missing_required
+    report["dropped_missing_required_feature"] = int((after_sparse & missing_required).sum())
+    report.update({
+        "kept_rows": int(keep.sum()),
+        "max_missing_feature_fraction": max_fraction,
+        "require_finite_columns": required,
+        "label_columns_considered": list(label_columns),
+    })
+    if not keep.any():
+        raise ValueError(f"Row cleaning removed every row: {report}")
+    return frame.loc[keep].copy(), report
+
+
+def _split_label_columns(config: dict[str, Any], manifest: dict[str, Any]) -> list[str]:
+    columns = config["columns"]
+    names = list(columns.get("split_targets") or [columns["target"]])
+    if columns["target"] not in names:
+        names.append(columns["target"])
+    return [name for name in names if name in manifest["y_columns"]]
+
+
 def get_shared_split_plan(config: dict[str, Any], project_root: Path):
-    """Calculate the one input-week split used by both models and encoder PCA."""
-    labels, label_path, _, input_week_col, _, _ = _load_labels(config, project_root)
+    """Calculate the one chronological split used by both models and encoder PCA.
+
+    Split dates come from the cleaned rows that have a finite label for ANY
+    configured split target, so bmi and bmi_raw share one cutoff.
+    """
+    frame, manifest, path = load_dataset(config, project_root)
     data_cfg = config["data"]
+    features = _select_features(manifest, data_cfg, frame)
+    cleaned, _ = clean_rows(frame, features, _split_label_columns(config, manifest), data_cfg)
     split_sets, summary = _date_splits(
-        labels[input_week_col].tolist(),
+        cleaned[config["columns"]["week_start"]].tolist(),
         float(data_cfg["train_fraction"]),
         float(data_cfg["validation_fraction"]),
         float(data_cfg["test_fraction"]),
     )
-    return split_sets, summary, label_path
+    return split_sets, summary, path
 
 
 def validate_encoder_preprocessing(feature_path: Path, expected_train_end: str) -> dict[str, Any]:
@@ -229,16 +405,36 @@ def validate_encoder_preprocessing(feature_path: Path, expected_train_end: str) 
     }
 
 
-def _fit_feature_scaler(
-    frame: pd.DataFrame,
-    feature_names: list[str],
-    fit_dates: set[pd.Timestamp],
-    date_column: str,
-) -> dict[str, Any]:
-    fit_rows = frame.loc[frame[date_column].isin(fit_dates), feature_names]
-    if fit_rows.empty:
-        raise ValueError("No training-period feature rows are available for model scaling.")
-    values = fit_rows.to_numpy(dtype=np.float64)
+def _transform_features(frame: pd.DataFrame, preprocessor: dict[str, Any]) -> np.ndarray:
+    names = preprocessor["feature_names"]
+    missing = sorted(set(names) - set(frame.columns))
+    if missing:
+        raise ValueError(f"Reduced encoder table is missing trained features: {missing[:12]}")
+    values = np.array(frame[names], dtype=np.float64)  # copy: to_numpy() may be read-only
+    values[~np.isfinite(values)] = np.nan
+    medians = np.asarray(preprocessor["median"], dtype=np.float64)
+    means = np.asarray(preprocessor["mean"], dtype=np.float64)
+    scales = np.asarray(preprocessor["scale"], dtype=np.float64)
+    values = np.where(np.isfinite(values), values, medians[None, :])
+    standardized = (values - means[None, :]) / scales[None, :]
+    # Sparse social channels are zero for most brand-weeks, so active weeks can
+    # land 50-100 standard deviations from the training mean. Clip standardized
+    # inputs symmetrically; the bound is a fixed constant, not fitted on
+    # validation/test data, and is saved so prediction applies the same clip.
+    clip_z = preprocessor.get("clip_z")
+    if clip_z is not None:
+        clip_z = float(clip_z)
+        if not np.isfinite(clip_z) or clip_z <= 0:
+            raise ValueError("Saved feature clip_z must be finite and positive.")
+        standardized = np.clip(standardized, -clip_z, clip_z)
+    return standardized.astype(np.float32)
+
+
+def _fit_feature_scaler(train_frame: pd.DataFrame, feature_names: list[str]) -> dict[str, Any]:
+    """Training-sample median imputation and standardization statistics."""
+    if train_frame.empty:
+        raise ValueError("No training rows are available for model scaling.")
+    values = np.array(train_frame[feature_names], dtype=np.float64)  # copy: to_numpy() may be read-only
     values[~np.isfinite(values)] = np.nan
     medians = np.nanmedian(values, axis=0)
     medians = np.where(np.isfinite(medians), medians, 0.0)
@@ -254,173 +450,90 @@ def _fit_feature_scaler(
     }
 
 
-def _transform_features(frame: pd.DataFrame, preprocessor: dict[str, Any]) -> np.ndarray:
-    names = preprocessor["feature_names"]
-    missing = sorted(set(names) - set(frame.columns))
-    if missing:
-        raise ValueError(f"Reduced encoder table is missing trained features: {missing[:12]}")
-    values = frame[names].to_numpy(dtype=np.float64)
-    values[~np.isfinite(values)] = np.nan
-    medians = np.asarray(preprocessor["median"], dtype=np.float64)
-    means = np.asarray(preprocessor["mean"], dtype=np.float64)
-    scales = np.asarray(preprocessor["scale"], dtype=np.float64)
-    values = np.where(np.isfinite(values), values, medians[None, :])
-    return ((values - means[None, :]) / scales[None, :]).astype(np.float32)
-
-
-def _make_windows(
-    feature_df: pd.DataFrame,
-    label_df: pd.DataFrame,
-    transformed: np.ndarray,
-    feature_names: list[str],
-    split_assignments: dict[pd.Timestamp, str],
-    context_length: int,
-    brand_col: str,
-    week_col: str,
-    input_week_col: str,
-    target_col: str,
-    target_period_col: str | None,
-):
-    row_by_brand_date: dict[tuple[str, pd.Timestamp], int] = {}
-    brand_rows: dict[str, list[tuple[pd.Timestamp, int]]] = {}
-    for row_idx, (brand, week) in enumerate(zip(feature_df[brand_col], feature_df[week_col])):
-        brand = str(brand)
-        row_by_brand_date[(brand, week)] = row_idx
-        brand_rows.setdefault(brand, []).append((week, row_idx))
-    position_by_brand_row: dict[tuple[str, int], int] = {}
-    for brand, rows in brand_rows.items():
-        rows.sort(key=lambda item: item[0])
-        for position, (_, row_idx) in enumerate(rows):
-            position_by_brand_row[(brand, row_idx)] = position
-
-    result = {
-        split: {
-            "X": [], "y": [], "brand_id": [], "input_week_start": [],
-            "split_date": [], "target_period": [],
-        }
-        for split in ("train", "validation", "test")
+def _empty_split(n_features: int, n_masks: int = 0) -> dict[str, np.ndarray]:
+    return {
+        "X": np.empty((0, n_features), dtype=np.float32),
+        "M": np.empty((0, n_masks), dtype=np.float32),
+        "y_raw": np.empty((0,), dtype=np.float32),
+        "brand_id": np.asarray([], dtype=str),
+        "input_week_start": np.asarray([], dtype=str),
+        "split_date": np.asarray([], dtype=str),
+        "target_period": np.asarray([], dtype=str),
     }
-    skipped_context = 0
-    for label in label_df.to_dict(orient="records"):
-        brand = str(label[brand_col])
-        input_date = label[input_week_col]
-        split = split_assignments.get(input_date)
-        anchor = row_by_brand_date.get((brand, input_date))
-        if split is None or anchor is None:
-            skipped_context += 1
-            continue
-        rows = brand_rows[brand]
-        position = position_by_brand_row[(brand, anchor)]
-        if position < context_length - 1:
-            skipped_context += 1
-            continue
-        selected = rows[position - context_length + 1:position + 1]
-        dates = [week for week, _ in selected]
-        if len(selected) != context_length or any(
-            (dates[i] - dates[i - 1]).days != 7 for i in range(1, len(dates))
-        ):
-            skipped_context += 1
-            continue
-        indices = [idx for _, idx in selected]
-        x = transformed[indices]
-        y = float(label[target_col])
-        if not np.isfinite(x).all() or not np.isfinite(y):
-            continue
-        result[split]["X"].append(x)
-        result[split]["y"].append(y)
-        result[split]["brand_id"].append(brand)
-        result[split]["input_week_start"].append(input_date.date().isoformat())
-        result[split]["split_date"].append(input_date.date().isoformat())
-        target_period = label.get(target_period_col) if target_period_col else None
-        result[split]["target_period"].append(
-            target_period.date().isoformat() if pd.notna(target_period) else ""
-        )
-
-    arrays = {}
-    for split, values in result.items():
-        if not values["y"]:
-            arrays[split] = {
-                "X": np.empty((0, context_length, len(feature_names)), dtype=np.float32),
-                "y_raw": np.empty((0,), dtype=np.float32),
-                "brand_id": np.asarray([], dtype=str),
-                "input_week_start": np.asarray([], dtype=str),
-                "split_date": np.asarray([], dtype=str),
-                "target_period": np.asarray([], dtype=str),
-            }
-        else:
-            arrays[split] = {
-                "X": np.stack(values["X"]).astype(np.float32),
-                "y_raw": np.asarray(values["y"], dtype=np.float32),
-                "brand_id": np.asarray(values["brand_id"], dtype=str),
-                "input_week_start": np.asarray(values["input_week_start"], dtype=str),
-                "split_date": np.asarray(values["split_date"], dtype=str),
-                "target_period": np.asarray(values["target_period"], dtype=str),
-            }
-    return arrays, skipped_context
 
 
 def prepare_splits(config: dict[str, Any], project_root: Path) -> PreparedSplits:
+    """Build one-row-per-sample arrays: X [N, F] and y [N] from the joint table."""
     columns = config["columns"]
     data_cfg = config["data"]
-    feature_path = (project_root / config["paths"]["weekly_features"]).resolve()
-    feature_df = _read_table(feature_path)
-    labels, label_path, label_brand_col, input_week_col, target_col, target_period_col = (
-        _load_labels(config, project_root)
-    )
-    brand_col = columns["brand_id"]
-    week_col = columns["week_start"]
-    if not {brand_col, week_col}.issubset(feature_df.columns):
-        raise ValueError(f"Reduced encoder output must contain {brand_col} and {week_col}.")
-    feature_df[week_col] = _as_dates(feature_df[week_col], week_col)
-    feature_df[brand_col] = feature_df[brand_col].astype(str)
-    labels = labels.rename(columns={label_brand_col: brand_col})
-    if feature_df.duplicated([brand_col, week_col]).any():
-        raise ValueError("Reduced encoder table has duplicate brand/week rows.")
-    unknown_brands = sorted(set(labels[brand_col]) - set(feature_df[brand_col]))
-    if unknown_brands:
-        raise ValueError(f"BMI labels contain brands absent from encoder output: {unknown_brands[:10]}")
+    brand_col, week_col, target_col = columns["brand_id"], columns["week_start"], columns["target"]
+    period_col = columns.get("target_period")
 
+    frame, dataset_manifest, dataset_path = load_dataset(config, project_root)
+    feature_names = _select_features(dataset_manifest, data_cfg, frame)
+    feature_set = data_cfg.get("feature_set", "multimodal")
+    split_labels = _split_label_columns(config, dataset_manifest)
+
+    cleaned, cleaning = clean_rows(frame, feature_names, split_labels, data_cfg)
     split_sets, split_summary = _date_splits(
-        labels[input_week_col].tolist(),
+        cleaned[week_col].tolist(),
         float(data_cfg["train_fraction"]),
         float(data_cfg["validation_fraction"]),
         float(data_cfg["test_fraction"]),
     )
     split_assignments = {date: name for name, dates in split_sets.items() for date in dates}
-    encoder_manifest = validate_encoder_preprocessing(
-        feature_path, split_summary["train_end"]
-    )
+    encoder_manifest = validate_encoder_preprocessing(dataset_path, split_summary["train_end"])
 
-    feature_df = feature_df.sort_values([brand_col, week_col]).reset_index(drop=True)
-    patterns = list(data_cfg.get("exclude_feature_patterns", []))
-    metadata = {
-        brand_col, week_col, "date", "target_date", "target_gt_t_plus_1",
-        "geo", "query", "source_name", "source_file",
-    }
-    feature_names = _feature_columns(feature_df, metadata, patterns)
-    feature_set = data_cfg.get("feature_set", "multimodal")
-    feature_names = select_feature_set(feature_names, feature_set)
-    train_end = pd.Timestamp(split_summary["train_end"])
-    fit_dates = set(feature_df.loc[feature_df[week_col] <= train_end, week_col])
-    # Fit model-input normalization only on rows inside the shared train dates.
-    feature_scaler = _fit_feature_scaler(feature_df, feature_names, fit_dates, week_col)
-    transformed = _transform_features(feature_df, feature_scaler)
-    arrays, skipped_context = _make_windows(
-        feature_df=feature_df,
-        label_df=labels,
-        transformed=transformed,
-        feature_names=feature_names,
-        split_assignments=split_assignments,
-        context_length=int(data_cfg["context_length"]),
-        brand_col=brand_col,
-        week_col=week_col,
-        input_week_col=input_week_col,
-        target_col=target_col,
-        target_period_col=target_period_col,
-    )
+    # The selected target is evaluated on its own labelled rows; both targets
+    # still share the split dates above.
+    rows = cleaned.loc[np.isfinite(cleaned[target_col].to_numpy(dtype=np.float64))].copy()
+    if rows.empty:
+        raise ValueError(f"No cleaned rows have a finite {target_col!r} label.")
+    rows["_split"] = rows[week_col].map(split_assignments)
+    rows = rows.sort_values([week_col, brand_col]).reset_index(drop=True)
+
+    feature_scaler = _fit_feature_scaler(rows.loc[rows["_split"] == "train"], feature_names)
+    clip_z = float(data_cfg.get("feature_clip_z", 10.0))
+    if not np.isfinite(clip_z) or clip_z <= 0:
+        raise ValueError("data.feature_clip_z must be finite and positive.")
+    feature_scaler["clip_z"] = clip_z
+    transformed = _transform_features(rows, feature_scaler)
+    targets = rows[target_col].to_numpy(dtype=np.float64)
+    feature_groups: dict[str, list[int]] = {}
+    for index, name in enumerate(feature_names):
+        feature_groups.setdefault(_feature_group(name), []).append(index)
+    feature_groups = {name: indices for name, indices in feature_groups.items() if indices}
+    mask_groups = list(feature_groups)
+    mask_columns = _resolve_mask_columns(mask_groups, data_cfg, set(frame.columns))
+    mask_values = modality_masks(rows, mask_groups, mask_columns)
+    feature_scaler["modality_masks"] = {"groups": mask_groups, "columns": mask_columns}
+    if not np.isfinite(transformed).all() or not np.isfinite(targets).all():
+        raise ValueError("Non-finite values remained after cleaning and scaling.")
+
+    arrays: dict[str, dict[str, np.ndarray]] = {}
+    for split in ("train", "validation", "test"):
+        mask = (rows["_split"] == split).to_numpy()
+        if not mask.any():
+            arrays[split] = _empty_split(len(feature_names), len(mask_groups))
+            continue
+        chosen = rows.loc[mask]
+        dates = chosen[week_col].dt.date.map(lambda d: d.isoformat()).to_numpy(dtype=str)
+        periods = (
+            chosen[period_col].map(lambda d: d.date().isoformat() if pd.notna(d) else "").to_numpy(dtype=str)
+            if period_col and period_col in chosen else np.full(len(chosen), "", dtype=str)
+        )
+        arrays[split] = {
+            "X": transformed[mask].astype(np.float32),
+            "M": mask_values[mask],
+            "y_raw": targets[mask].astype(np.float32),
+            "brand_id": chosen[brand_col].to_numpy(dtype=str),
+            "input_week_start": dates,
+            "split_date": dates,
+            "target_period": periods,
+        }
     if any(len(arrays[name]["y_raw"]) == 0 for name in ("train", "validation", "test")):
         counts = {name: len(values["y_raw"]) for name, values in arrays.items()}
-        raise ValueError(f"At least one split has no complete labelled windows: {counts}.")
+        raise ValueError(f"At least one split has no labelled rows for {target_col!r}: {counts}.")
 
     training_y = arrays["train"]["y_raw"].astype(np.float64)
     y_mean = float(training_y.mean())
@@ -429,37 +542,36 @@ def prepare_splits(config: dict[str, Any], project_root: Path) -> PreparedSplits
         y_scale = 1.0
     target_scaler = {"mean": y_mean, "scale": y_scale}
     for split in arrays:
-        arrays[split]["y"] = (
-            (arrays[split]["y_raw"] - y_mean) / y_scale
-        ).astype(np.float32)
+        arrays[split]["y"] = ((arrays[split]["y_raw"] - y_mean) / y_scale).astype(np.float32)
 
-    feature_groups: dict[str, list[int]] = {}
-    for index, name in enumerate(feature_names):
-        feature_groups.setdefault(_feature_group(name), []).append(index)
-    feature_groups = {name: indices for name, indices in feature_groups.items() if indices}
     manifest = {
-        "split_basis": input_week_col,
+        "input_mode": "row",
+        "sample_definition": "one brand x week row: X is the feature vector, y is that row's label",
+        "split_basis": week_col,
         "ratios": {
             "train": float(data_cfg["train_fraction"]),
             "validation": float(data_cfg["validation_fraction"]),
             "test": float(data_cfg["test_fraction"]),
         },
         **split_summary,
-        "sample_counts": {
-            name: int(len(values["y_raw"])) for name, values in arrays.items()
-        },
-        "skipped_incomplete_context_count": int(skipped_context),
-        "context_length": int(data_cfg["context_length"]),
-        "input_week_column": input_week_col,
+        "sample_counts": {name: int(len(values["y_raw"])) for name, values in arrays.items()},
+        "row_cleaning": cleaning,
+        "rows_with_selected_target": int(len(rows)),
         "target_column": target_col,
-        "target_period_column": target_period_col,
-        "feature_path": str(feature_path),
-        "label_path": str(label_path),
+        "split_target_columns": split_labels,
+        "target_period_column": period_col,
+        "dataset_path": str(dataset_path),
+        "dataset_rows": int(len(frame)),
         "feature_count": len(feature_names),
         "feature_set": feature_set,
         "feature_names": feature_names,
         "feature_groups": {name: len(indices) for name, indices in feature_groups.items()},
         "feature_groups_indices": feature_groups,
+        "mask_groups": mask_groups,
+        "mask_columns": mask_columns,
+        "mask_presence_rate": {
+            name: float(mask_values[:, i].mean()) for i, name in enumerate(mask_groups)
+        },
         "encoder_preprocessing": encoder_manifest,
     }
     return PreparedSplits(
@@ -509,8 +621,13 @@ def transform_feature_table(
     preprocessor: dict[str, Any],
     brand_col: str,
     week_col: str,
-    context_length: int,
+    return_masks: bool = False,
 ):
+    """Standardize a (label-free) encoder table row by row for prediction.
+
+    With ``return_masks`` a fourth value, the ``[N, n_groups]`` modality-availability matrix,
+    is returned for the gated-fusion model.
+    """
     if brand_col not in feature_df or week_col not in feature_df:
         raise ValueError(f"Prediction input requires {brand_col!r} and {week_col!r}.")
     feature_df = feature_df.copy()
@@ -519,26 +636,19 @@ def transform_feature_table(
     names = preprocessor["feature_names"]
     missing = sorted(set(names) - set(feature_df.columns))
     if missing:
-        raise ValueError(f"Reduced encoder table is missing trained features: {missing[:12]}")
+        raise ValueError(f"Prediction table is missing trained features: {missing[:12]}")
     if feature_df.duplicated([brand_col, week_col]).any():
-        raise ValueError("Prediction encoder table has duplicate brand/week rows.")
+        raise ValueError("Prediction table has duplicate brand/week rows.")
     feature_df = feature_df.sort_values([brand_col, week_col]).reset_index(drop=True)
     transformed = _transform_features(feature_df, preprocessor)
-    windows, brands, ends = [], [], []
-    for brand, indices in feature_df.groupby(brand_col, sort=False).indices.items():
-        indices = list(indices)
-        for end in range(context_length - 1, len(indices)):
-            selected = indices[end - context_length + 1:end + 1]
-            dates = feature_df.loc[selected, week_col].tolist()
-            if any((dates[i] - dates[i - 1]).days != 7 for i in range(1, len(dates))):
-                continue
-            windows.append(transformed[selected])
-            brands.append(str(brand))
-            ends.append(dates[-1].date().isoformat())
-    if not windows:
-        raise ValueError("No complete consecutive-week prediction windows were found.")
-    return (
-        np.stack(windows).astype(np.float32),
-        np.asarray(brands, dtype=str),
-        np.asarray(ends, dtype=str),
+    result = (
+        transformed.astype(np.float32),
+        feature_df[brand_col].to_numpy(dtype=str),
+        feature_df[week_col].dt.date.map(lambda d: d.isoformat()).to_numpy(dtype=str),
     )
+    if not return_masks:
+        return result
+    spec = preprocessor.get("modality_masks")
+    if not spec:
+        raise ValueError("This checkpoint's preprocessor has no modality-mask spec; retrain or use fusion=concat.")
+    return (*result, modality_masks(feature_df, spec["groups"], spec["columns"]))

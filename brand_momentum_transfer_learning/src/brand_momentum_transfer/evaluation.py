@@ -37,6 +37,81 @@ def regression_metrics(actual, predicted) -> dict:
     }
 
 
+def classification_metrics(actual, predicted, threshold: float | None = None) -> dict:
+    """Precision/recall for a binary 'high momentum' view of the scalar task.
+
+    Positive class = BMI at or above `threshold`. When no threshold is supplied,
+    the median of the evaluated actual outcomes is used. That median split is a
+    descriptive reporting convention, not an agreed business threshold; set
+    reporting.high_momentum_threshold to use a fixed BMI cutoff instead.
+    """
+    actual = np.asarray(actual, dtype=float).reshape(-1)
+    predicted = np.asarray(predicted, dtype=float).reshape(-1)
+    if actual.shape != predicted.shape or not len(actual):
+        raise ValueError("Classification metrics require non-empty, equally sized arrays.")
+    if not np.isfinite(actual).all() or not np.isfinite(predicted).all():
+        raise ValueError("Classification metrics require finite actual and predicted values.")
+    if threshold is None:
+        threshold = float(np.median(actual))
+    threshold = float(threshold)
+    if not np.isfinite(threshold):
+        raise ValueError("high_momentum_threshold must be finite.")
+    actual_positive = actual >= threshold
+    predicted_positive = predicted >= threshold
+    tp = int(np.sum(actual_positive & predicted_positive))
+    fp = int(np.sum(~actual_positive & predicted_positive))
+    fn = int(np.sum(actual_positive & ~predicted_positive))
+    tn = int(np.sum(~actual_positive & ~predicted_positive))
+    precision = tp / (tp + fp) if tp + fp else float("nan")
+    recall = tp / (tp + fn) if tp + fn else float("nan")
+    f1 = (
+        2 * precision * recall / (precision + recall)
+        if np.isfinite(precision) and np.isfinite(recall) and precision + recall > 0
+        else float("nan")
+    )
+    return {
+        "high_momentum_threshold": threshold,
+        "precision": precision,
+        "recall": recall,
+        "f1": f1,
+        "accuracy": (tp + tn) / len(actual),
+        "true_positive": tp,
+        "false_positive": fp,
+        "false_negative": fn,
+        "true_negative": tn,
+    }
+
+
+def topk_ranking_metrics(ranked: pd.DataFrame, top_fraction: float = 0.25) -> dict:
+    """Per-date top-k precision/recall: does the model pick the actual leaders?
+
+    For each input date with at least two brands, k = ceil(n * top_fraction).
+    The predicted top-k set is compared with the actual top-k set. Because both
+    sets have size k, precision@k equals recall@k; both are reported explicitly.
+    """
+    if not 0 < top_fraction <= 1:
+        raise ValueError("top_fraction must be in (0, 1].")
+    precisions, recalls, ks = [], [], []
+    for _, group in ranked.groupby("input_week_start", sort=True):
+        n = len(group)
+        if n < 2:
+            continue
+        k = max(1, int(np.ceil(n * top_fraction)))
+        actual_top = set(group.nlargest(k, "bmi_actual").brand_id)
+        predicted_top = set(group.nlargest(k, "bmi_predicted").brand_id)
+        overlap = len(actual_top & predicted_top)
+        precisions.append(overlap / k)
+        recalls.append(overlap / len(actual_top))
+        ks.append(k)
+    return {
+        "top_fraction": float(top_fraction),
+        "top_k_median": int(np.median(ks)) if ks else None,
+        "topk_date_count": len(precisions),
+        "mean_precision_at_k": float(np.mean(precisions)) if precisions else float("nan"),
+        "mean_recall_at_k": float(np.mean(recalls)) if recalls else float("nan"),
+    }
+
+
 def validate_predictions(frame: pd.DataFrame, require_actual: bool = True) -> pd.DataFrame:
     required = {"brand_id", "input_week_start", "bmi_predicted"}
     if require_actual:
@@ -90,7 +165,11 @@ def rank_predictions(frame: pd.DataFrame) -> pd.DataFrame:
     return result
 
 
-def evaluate_predictions(frame: pd.DataFrame) -> tuple[dict, pd.DataFrame, pd.DataFrame]:
+def evaluate_predictions(
+    frame: pd.DataFrame,
+    high_momentum_threshold: float | None = None,
+    top_fraction: float = 0.25,
+) -> tuple[dict, pd.DataFrame, pd.DataFrame]:
     ranked = rank_predictions(validate_predictions(frame))
     by_date = []
     for date, group in ranked.groupby("input_week_start", sort=True):
@@ -109,6 +188,10 @@ def evaluate_predictions(frame: pd.DataFrame) -> tuple[dict, pd.DataFrame, pd.Da
         "date_count": len(ranking),
         "mean_absolute_rank_error": float(ranked.absolute_rank_error.mean()),
     })
+    metrics.update(classification_metrics(
+        ranked.bmi_actual, ranked.bmi_predicted, threshold=high_momentum_threshold
+    ))
+    metrics.update(topk_ranking_metrics(ranked, top_fraction=top_fraction))
     brands = pd.DataFrame([
         {"brand_id": brand, **regression_metrics(group.bmi_actual, group.bmi_predicted)}
         for brand, group in ranked.groupby("brand_id", sort=True)
@@ -177,8 +260,17 @@ def write_json(path: Path, value) -> None:
     path.write_text(json.dumps(clean(value), indent=2, allow_nan=False), encoding="utf-8")
 
 
-def export_evaluation(frame: pd.DataFrame, directory: Path, split: str, change_threshold: float = 0.0) -> dict:
-    metrics, brands, ranking = evaluate_predictions(frame)
+def export_evaluation(
+    frame: pd.DataFrame,
+    directory: Path,
+    split: str,
+    change_threshold: float = 0.0,
+    high_momentum_threshold: float | None = None,
+    top_fraction: float = 0.25,
+) -> dict:
+    metrics, brands, ranking = evaluate_predictions(
+        frame, high_momentum_threshold=high_momentum_threshold, top_fraction=top_fraction
+    )
     directory.mkdir(parents=True, exist_ok=True)
     brands.to_csv(directory / f"{split}_per_brand_metrics.csv", index=False)
     ranking.to_csv(directory / f"{split}_ranking_metrics.csv", index=False)

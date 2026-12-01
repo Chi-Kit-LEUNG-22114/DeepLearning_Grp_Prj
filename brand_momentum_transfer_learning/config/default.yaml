@@ -1,5 +1,9 @@
 paths:
-  weekly_features: ../brand_momentum_encoder/output/weekly/brand_week_features.parquet
+  # ONE file holding [brand_id, week_start, target_period | y (bmi, bmi_raw) | x features],
+  # written by the encoder's 09_build_supervised_dataset.py together with
+  # dataset_manifest.json (which lists the exact y and x columns).
+  dataset: ../brand_momentum_encoder/output/dataset/brand_week_dataset.parquet
+  # LEGACY (unused by the pipeline; only for build_labels.py): separate label CSV.
   labels: data/labels/bmi_labels.csv
   output: outputs
 
@@ -11,14 +15,29 @@ encoder:
 columns:
   brand_id: brand_id
   week_start: week_start
+  target: bmi              # bmi or bmi_raw (override with --target)
+  # Chronological split dates use the union of weeks where any of these targets
+  # is finite, so bmi and bmi_raw share one cutoff and one encoder PCA fit.
+  split_targets: [bmi, bmi_raw]
+  target_period: target_period
+  # LEGACY (only for build_labels.py / _load_labels, not used by the pipeline):
   label_brand_id: brand_id
   input_week_start: input_week_start
-  target: bmi
-  target_period: target_period
 
 data:
   feature_set: multimodal
-  context_length: 52
+  # One sample = ONE brand-week row (feature vector -> one label). There is no
+  # 52-week history window.
+  # Joint row cleaning (label and inputs together), applied before splitting:
+  #   - drop rows with no finite label,
+  #   - drop rows with more than this fraction of non-finite inputs,
+  #   - drop rows where a required input is non-finite (only if it is a selected input).
+  max_missing_feature_fraction: 0.5
+  require_finite_columns: [google_trends]
+  # Symmetric clip for standardized inputs. Sparse social channels produce
+  # extreme z-scores (50-100 sigma) on active weeks; clipping stabilizes both
+  # the neural adapters and the linear baselines. Saved with the preprocessor.
+  feature_clip_z: 10.0
   train_fraction: 0.70
   validation_fraction: 0.10
   test_fraction: 0.20
@@ -49,6 +68,10 @@ training:
   weight_decay: 0.0001
   gradient_clip_norm: 1.0
   device: auto
+  # Terminal output: a live per-iteration progress bar (loss, running average, grad norm)
+  # plus one summary line per epoch. Set N > 0 to also print a plain line every N steps.
+  progress_bar: true
+  log_every_n_batches: 0
 
 models:
   ttm:
@@ -57,10 +80,64 @@ models:
     prediction_length: 16
     latent_channels_per_block: 1
     frequency_token: 9
+    # Each feature block is expanded to a learned pseudo-series of this many steps.
+    # 52 matches the r2.1 52-16 checkpoint's pretraining context. Not calendar time.
+    sequence_length: 52
+    adapter_hidden_width: 64
+    pretrained: true         # false = same architecture, random init (control experiment)
   chronos2:
     model_id: autogluon/chronos-2
     latent_channels_per_block: 2
     num_output_patches: 1
+    sequence_length: 32      # multiple of Chronos-2's patch size (16); not calendar time
+    adapter_hidden_width: 64
+    pretrained: true         # false = same architecture, random init (control experiment)
+    # On this MPS setup, full-backbone unfreezing produced non-finite losses
+    # after the first fine-tuning epoch. Keep the pretrained 120M core frozen
+    # and train the multimodal adapters plus BMI head.
+    freeze_pretrained: true
+  moment:
+    model_id: AutonLab/MOMENT-1-large   # T5 encoder: 24 blocks, d_model 1024, ~341M parameters
+    # Each feature block becomes one pseudo-series channel of this many steps (multiple of the
+    # 8-step patch, at most 512). 64 = 8 patches per channel keeps training affordable
+    # (~0.4 s per batch of 8 on Apple MPS). Not calendar time.
+    sequence_length: 64
+    latent_channels_per_block: 1
+    adapter_hidden_width: 64
+    batch_size: 8
+    pretrained: true         # false = same architecture, random init (control experiment)
+    gradient_checkpointing: false
+    # Regression head: LayerNorm -> Linear(-> head_hidden_width) -> GELU -> Dropout -> Linear(-> 1)
+    head_hidden_width: 256
+    head_dropout: 0.1
+    # concat (default): flatten the per-block MOMENT vectors into the head.
+    # gated: OPTIONAL mask-aware gated fusion (see AUDIT_REPORT.md); select with `--fusion gated`.
+    fusion: concat
+    gate_type: softmax       # softmax | sigmoid | none (hard 0/1 mask only), for ablation
+    gate_hidden_width: 32
+    append_masks: true       # feed the availability masks to the fusion MLP as well
+    # Three-stage transfer learning. Early stopping is per stage (patience below); the best
+    # checkpoint so far is restored before the next stage starts. weight_decay and the Huber
+    # loss come from `training:`. Set a stage's epochs to 0 to skip it.
+    stages:
+      - name: adapter_head           # 1: align the new modules with the frozen backbone
+        epochs: 15
+        patience: 5
+        backbone: frozen
+        head_lr: 0.001
+      - name: top_blocks             # 2: gently adapt the top of the pretrained encoder
+        epochs: 15
+        patience: 5
+        backbone: last_blocks
+        unfreeze_last_blocks: 4
+        backbone_lr: 0.00001
+        head_lr: 0.0003
+      - name: full_finetune          # 3: whole encoder at a very small learning rate
+        epochs: 10
+        patience: 5
+        backbone: all
+        backbone_lr: 0.000002
+        head_lr: 0.0001
 
 baselines:
   enabled: true
@@ -71,3 +148,8 @@ reporting:
   # Absolute change in predicted BMI units, not a percentage or a sales signal.
   # Zero labels any positive/negative revision; set a larger agreed deadband if needed.
   change_threshold: 0.0
+  # Binary "high momentum" precision/recall cutoff in BMI units. null uses the
+  # median of the evaluated split's actual outcomes (descriptive median split).
+  high_momentum_threshold: null
+  # Per-date top-k precision/recall: k = ceil(n_brands * top_fraction).
+  top_fraction: 0.25

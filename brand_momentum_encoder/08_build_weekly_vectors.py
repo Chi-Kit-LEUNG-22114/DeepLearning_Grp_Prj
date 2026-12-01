@@ -31,14 +31,33 @@ def main() -> None:
         if brand_path.exists() else pooled.brand_id.dropna().astype(str).unique().tolist()
     )
     brand_ids = sorted(brand_ids)
-    dates = pd.date_range(pooled.week_start.min(), pooled.week_start.max(), freq="W-MON")
+
+    # The calendar is the union of weeks with posts, Trends observations, and
+    # labelled input weeks. Using post weeks alone would silently drop labelled
+    # brand-weeks that have no videos (the JSON is sparse), and would cut Trends
+    # history short.
+    trend_path = out / "canonical/trends.parquet"
+    trend_features = pd.DataFrame()
+    if trend_path.exists():
+        trend_features = build_trend_features(pd.read_parquet(trend_path), cfg["project"]["timezone"])
+    calendar = [pooled.week_start]
+    if not trend_features.empty:
+        calendar.append(pd.to_datetime(trend_features.week_start))
+    label_path = out / "canonical/labels.parquet"
+    if label_path.exists():
+        label_weeks = pd.to_datetime(pd.read_parquet(label_path).input_week_start, errors="coerce").dropna()
+        if (label_weeks.dt.weekday != 0).any():
+            raise ValueError("Label input_week_start values must be Monday week starts.")
+        calendar.append(label_weeks)
+    all_weeks = pd.concat(calendar, ignore_index=True)
+    dates = pd.date_range(all_weeks.min(), all_weeks.max(), freq="W-MON")
     grids = [
         {"brand_id": brand, "week_start": date}
         for brand in brand_ids
         for date in dates
     ]
     weekly = pd.DataFrame(grids).merge(pooled, on=["brand_id", "week_start"], how="left")
-    for col in ["post_count", "likes_total", "comments_total", "shares_total", "engagement_weight_total"]:
+    for col in ["post_count", "likes_total", "comments_count_total", "shares_total", "engagement_weight_total"]:
         if col in weekly:
             weekly[col] = weekly[col].fillna(0)
     for col in ["image_posts", "title_posts", "caption_posts", "tag_posts", "comment_posts"]:
@@ -95,19 +114,18 @@ def main() -> None:
 
     rows = pd.DataFrame(rows)
 
-    # Optional weekly Google Trends observations. The current aggregated JSON
-    # contains query metadata only, so no trend values or labels are fabricated.
-    trend_path = out / "canonical/trends.parquet"
-    if trend_path.exists():
-        trends = pd.read_parquet(trend_path)
-        trend_features = build_trend_features(trends, cfg["project"]["timezone"])
-        if not trend_features.empty:
-            rows = rows.merge(trend_features, on=["brand_id", "week_start"], how="left")
-            trend_scaler_path = art / "trend_scaler.joblib"
-            if trend_scaler_path.exists():
-                scaler, trend_cols = joblib.load(trend_scaler_path)
-                rows[trend_cols] = scaler.transform(rows[trend_cols])
-            rows["trends_available"] = rows["google_trends"].notna().astype("int8")
+    # Observed Google Trends inputs (backward-looking lags/rolling statistics only).
+    # Weeks with no Trends observation stay NaN; nothing is fabricated.
+    if not trend_features.empty:
+        # target_gt_t_plus_1 / target_date describe the legacy Google-Trends label.
+        # BMI is the supervised target now; the legacy label must never be an input.
+        trend_features = trend_features.drop(columns=["target_gt_t_plus_1", "target_date"], errors="ignore")
+        rows = rows.merge(trend_features, on=["brand_id", "week_start"], how="left")
+        trend_scaler_path = art / "trend_scaler.joblib"
+        if trend_scaler_path.exists():
+            scaler, trend_cols = joblib.load(trend_scaler_path)
+            rows[trend_cols] = scaler.transform(rows[trend_cols])
+        rows["trends_available"] = rows["google_trends"].notna().astype("int8")
 
     # Availability is independent from whether the corresponding embedding
     # happens to contain zeros.
@@ -125,7 +143,8 @@ def main() -> None:
             "timezone": cfg["project"]["timezone"],
             "feature_count": len(feature_columns),
             "feature_columns": feature_columns,
-            "target_column": "target_gt_t_plus_1" if "target_gt_t_plus_1" in rows else None,
+            "target_column": None,
+            "note": "Inputs only. Supervised BMI labels are joined by 09_build_supervised_dataset.py.",
         }, indent=2),
         encoding="utf-8",
     )

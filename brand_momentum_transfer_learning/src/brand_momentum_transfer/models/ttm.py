@@ -7,7 +7,13 @@ from .common import ModalityAdapters, ScalarRegressionHead, TransferModelBase, o
 
 
 class TTMMultimodalRegressor(TransferModelBase):
-    """TTM r2.1 temporal backbone plus a multimodal BMI regression head."""
+    """TTM r2.1 backbone reused as a feature-mixing encoder for one brand-week row.
+
+    Input is a single standardized feature vector ``[batch, feature]``. Modality
+    adapters expand each feature block into a short learned pseudo-series
+    ``[batch, sequence_length, channels]``; the pretrained TTM mixer processes it and
+    a new scalar head regresses the label. There is no weekly history.
+    """
 
     def __init__(
         self,
@@ -28,40 +34,53 @@ class TTMMultimodalRegressor(TransferModelBase):
 
         groups = ordered_feature_groups(feature_groups)
         latent_per_block = int(model_config.get("latent_channels_per_block", 1))
-        self.adapters = ModalityAdapters(groups, latent_per_block, dropout=dropout)
+        # The r2.1 52-16 checkpoint was pretrained with a 52-step context, so the
+        # pseudo-series length defaults to (and should stay at) 52.
+        self.sequence_length = int(model_config.get("sequence_length", 52))
+        self.adapters = ModalityAdapters(
+            groups,
+            latent_per_block,
+            self.sequence_length,
+            hidden_width=int(model_config.get("adapter_hidden_width", 64)),
+            dropout=dropout,
+        )
         self.block_names = list(groups)
         self.block_slices = dict(self.adapters.channel_slices)
-        self.context_length = int(model_config.get("context_length", 52))
         self.prediction_length = int(model_config.get("prediction_length", 16))
         self.frequency_token = int(model_config.get("frequency_token", 9))
         self.model_id = model_config["model_id"]
         self.revision = model_config["revision"]
+        self.pretrained_weights = bool(model_config.get("pretrained", True))
 
-        # The r2.1 52-16 checkpoint is the matching pretrained weekly-context
-        # variant. TTM's channel-independent pretrained mixer can be adapted to
-        # the compact channels emitted by the modality adapters.
         backbone_config = model_config.get("backbone_config")
+        shape_overrides = dict(
+            context_length=self.sequence_length,
+            prediction_length=self.prediction_length,
+            num_input_channels=self.adapters.output_channels,
+        )
         if backbone_config:
-            # Inference can reconstruct the architecture from the saved config
-            # and load all weights from model.safetensors without a Hub request.
+            # Inference rebuilds the architecture from the saved config; every weight
+            # then comes from model.safetensors, with no Hub request.
             config = TinyTimeMixerConfig.from_dict(backbone_config)
             self.pretrained = TinyTimeMixerForPrediction(config)
-        else:
+        elif self.pretrained_weights:
             self.pretrained = TinyTimeMixerForPrediction.from_pretrained(
                 self.model_id,
                 revision=self.revision,
-                context_length=self.context_length,
-                prediction_length=self.prediction_length,
-                num_input_channels=self.adapters.output_channels,
                 ignore_mismatched_sizes=True,
+                **shape_overrides,
             )
+        else:
+            # Control experiment: identical architecture, random initialization.
+            config = TinyTimeMixerConfig.from_pretrained(
+                self.model_id, revision=self.revision, **shape_overrides
+            )
+            self.pretrained = TinyTimeMixerForPrediction(config)
         self.pretrained.config.num_input_channels = self.adapters.output_channels
         self.pretrained.config.prediction_length = self.prediction_length
-        self.pretrained.config.context_length = self.context_length
+        self.pretrained.config.context_length = self.sequence_length
 
-        # Backbone hidden states are [batch, channels, patches, hidden].
-        # `backbone_hidden_state` is the encoder representation, i.e. d_model
-        # even when the checkpoint has a separate decoder width.
+        # Backbone hidden states are [batch, channels, patches, d_model].
         hidden_width = int(self.pretrained.config.d_model)
         representation_width = (
             self.adapters.output_channels * hidden_width
@@ -71,8 +90,8 @@ class TTMMultimodalRegressor(TransferModelBase):
             representation_width, hidden_width=128, dropout=dropout
         )
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        latent = self.adapters(x)
+    def forward(self, x: torch.Tensor, mask: torch.Tensor | None = None) -> torch.Tensor:
+        latent = self.adapters(x)  # [B, sequence_length, channels]
         freq_token = torch.full(
             (latent.shape[0],),
             self.frequency_token,
@@ -91,8 +110,8 @@ class TTMMultimodalRegressor(TransferModelBase):
                 "TTM did not return prediction_outputs and backbone_hidden_state; "
                 "check the installed granite-tsfm version."
             )
-        # Average over TTM patches, retaining a separate latent channel for
-        # each modality block before the scalar BMI head.
+        # The forecast is inverse-scaled by TTM's per-channel loc/scale, so it still
+        # carries the amplitude that the backbone's input normalization removes.
         hidden_summary = backbone.mean(dim=2).flatten(start_dim=1)
         forecast_summary = forecast.flatten(start_dim=1)
         return self.regression_head(
