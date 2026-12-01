@@ -274,6 +274,8 @@ CLI. Real backbone forward/backward/reload and any model fitting need the model 
 
 ## Topic 2 calendar-week forecasting upgrade
 
+`train_compare.py` runs the original Chronos-2, Granite TTM and MOMENT comparison. Its adapters turn a single brand-week's features into a learned sequence. The additional entry point, `train_calendar.py`, gives each time step a calendar date. It reuses the same pretrained Granite checkpoint and the existing BGE and CLIP features. Selecting a model for the watchlist is a separate decision based on how accurately each candidate ranks the portfolio during validation.
+
 Run from this directory with the project Python dependencies installed. On Apple Silicon the default uses two CPU threads. The default experiment downloads IBM Granite's small 52-week checkpoint on first use. A local copy can be passed with `--granite-checkpoint PATH`.
 
 ```bash
@@ -289,6 +291,8 @@ The history Ridge uses each brand's preceding 13 weekly outcomes and longer lags
 The default assumes a weekly BMI becomes available at Sunday close. The delay experiment moves every BMI lag back one additional week and excludes training and selection outcomes unavailable at the first validation and test forecast origins respectively. Publication dates, historical revisions and the upstream construction of the BMI and search series still need confirmation from the data producer. The recent observation is backfilled with the training mean for persistence if the required week is missing.
 
 ### Findings on the primary portfolio
+
+With BMI available at Sunday close, the history-only Ridge earned the highest validation rank correlation (0.367) and produced the primary watchlist. With publication delayed by one week, 15 validation weeks had outcomes available for model selection. Ridge using both BMI history and search ranked highest on those weeks. Its test rank correlation was 0.268 and its MAE was 6.637. These are two timing assumptions applied to the same portfolio. [Delay experiment metrics](outputs/calendar/bmi_raw/delay_1/metrics.csv)
 
 Each test week ranks 30 brands. The 31 test weeks contain 930 forecasts. Model selection uses mean weekly Spearman correlation on the preceding 16 validation weeks. Precision at eight measures how many of the eight forecast leaders actually finish in the top eight.
 

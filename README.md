@@ -1,3 +1,13 @@
+## Topic 2 weekly brand rankings
+
+The project has two forecasting pipelines. The original compares Chronos-2, Granite TTM and MOMENT on one feature vector per brand-week. The calendar-week experiment uses observed sequences from the same portfolio and chronological split to forecast the following week's Brand Momentum Index (BMI).
+
+On the 30-brand portfolio containing Jellycat and Stanley, a Ridge regression using past BMI ranked brands most accurately during validation and produces the primary watchlist. Across 31 previously examined test weeks, its average weekly rank correlation was 0.251, compared with 0.120 for the original Granite model. The multimodal model combining calendar-week Granite forecasts with search, social and BMI history scored 0.249.
+
+- [Methods, Mac training commands and model comparison](brand_momentum_transfer_learning/README.md#topic-2-calendar-week-forecasting-upgrade)
+- [Weekly portfolio watchlist](brand_momentum_transfer_learning/outputs/calendar/bmi_raw/delay_0/watchlist.csv)
+- [Validation and test metrics](brand_momentum_transfer_learning/outputs/calendar/bmi_raw/delay_0/metrics.csv)
+
 # IMPORTANT
 embedding_json_package contains the aggregated JSON file brand_embedding_input.json from the other 30 brands.zip
 
